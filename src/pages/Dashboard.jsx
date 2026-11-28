@@ -1,9 +1,21 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { applications, categories, scenarios, tk } from "../data.js";
+import {
+  applications,
+  bnDigits,
+  categories,
+  categoryBn,
+  money,
+  scenarios,
+  shocks,
+  statusBn,
+} from "../data.js";
 import { Badge, Icon, Modal, SafeLine } from "../components.jsx";
 import { BranchPulse } from "../immersive.jsx";
-export function ApplicationQueue() {
+const useWords = (language) => (bn, en) => (language === "bn" ? bn : en);
+export function ApplicationQueue({ language = "en" }) {
+  const t = useWords(language),
+    bn = language === "bn";
   const [search, setSearch] = useState(""),
     [category, setCategory] = useState("All assessments"),
     [quick, setQuick] = useState(null),
@@ -11,47 +23,60 @@ export function ApplicationQueue() {
   const rows = applications.filter(
     (a) =>
       (category === "All assessments" || a.category === category) &&
-      `${a.name} ${a.id} ${a.place}`
+      `${a.name} ${a.nameBn} ${a.id} ${a.place} ${a.placeBn}`
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
+  const name = (a) => (bn ? a.nameBn : a.name);
+  const cat = (c) => (bn ? categoryBn[c] : c);
+  const status = (s) => (bn ? statusBn[s] : s);
   return (
     <section className="queue">
       <div className="queue-heading">
         <div>
-          <p className="eyebrow">One household at a time</p>
+          <p className="eyebrow">
+            {t("একবারে একটি পরিবার", "One household at a time")}
+          </p>
           <h2>
-            Applications to review <span className="count">08</span>
+            {t("পর্যালোচনার আবেদন", "Applications to review")}{" "}
+            <span className="count">{t("০৮", "08")}</span>
           </h2>
         </div>
         <div className="queue-controls">
           <label className="search">
             <Icon name="search" size={18} />
             <input
-              aria-label="Search sample applications"
-              placeholder="Search name or sample ID"
+              aria-label={t("নমুনা আবেদন খুঁজুন", "Search sample applications")}
+              placeholder={t(
+                "নাম বা নমুনা আইডি খুঁজুন",
+                "Search name or sample ID",
+              )}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
           <select
-            aria-label="Filter by assessment"
+            aria-label={t("মূল্যায়ন অনুযায়ী বাছাই", "Filter by assessment")}
             value={category}
             onChange={(e) => setCategory(e.target.value)}
           >
-            <option>All assessments</option>
+            <option value="All assessments">
+              {t("সব মূল্যায়ন", "All assessments")}
+            </option>
             {categories.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>
+                {cat(c)}
+              </option>
             ))}
           </select>
         </div>
       </div>
       <div className="queue-columns">
-        <span>Household</span>
-        <span>Requested</span>
-        <span>Safe Line</span>
-        <span>Provisional assessment</span>
-        <span>Quick view</span>
+        <span>{t("পরিবার", "Household")}</span>
+        <span>{t("চাওয়া ঋণ", "Requested")}</span>
+        <span>{t("ঋণরেখা", "Safe Line")}</span>
+        <span>{t("প্রাথমিক মূল্যায়ন", "Provisional assessment")}</span>
+        <span>{t("সংক্ষিপ্ত তথ্য", "Quick view")}</span>
       </div>
       {rows.map((a) => (
         <div className="queue-item" key={a.id}>
@@ -63,18 +88,20 @@ export function ApplicationQueue() {
             >
               <span className="avatar">{a.initials}</span>
               <span>
-                <b>{a.name}</b>
+                <b>{name(a)}</b>
                 <small>
                   {a.id} ·{" "}
                   {a.lenders === null
-                    ? "Lenders unknown"
-                    : `${a.lenders} known ${a.lenders === 1 ? "lender" : "lenders"}`}
+                    ? t("ঋণদাতা অজানা", "Lenders unknown")
+                    : bn
+                      ? `${bnDigits(a.lenders)} জন পরিচিত ঋণদাতা`
+                      : `${a.lenders} known ${a.lenders === 1 ? "lender" : "lenders"}`}
                 </small>
               </span>
             </button>
             <div className="request-amount">
-              {tk(a.amount)}
-              <small>{a.status}</small>
+              {money(a.amount, language)}
+              <small>{status(a.status)}</small>
             </div>
             <div className="queue-safe">
               {a.capacity ? (
@@ -85,22 +112,25 @@ export function ApplicationQueue() {
                   scenario={a}
                 />
               ) : (
-                <span className="missing">— Information needed</span>
+                <span className="missing">
+                  — {t("তথ্য প্রয়োজন", "Information needed")}
+                </span>
               )}
             </div>
-            <Badge category={a.category} />
+            <Badge category={a.category} label={cat(a.category)} />
             <button className="quiet-button" onClick={() => setQuick(a)}>
-              View details
+              {t("বিস্তারিত দেখুন", "View details")}
             </button>
           </div>
           {expanded === a.id && (
             <div className="expanded-row">
-              <p>{a.note}</p>
+              <p>{bn ? a.noteBn : a.note}</p>
               <span>
-                {a.occupation} · {a.place}
+                {bn ? a.occupationBn : a.occupation} ·{" "}
+                {bn ? a.placeBn : a.place}
               </span>
               <button className="text-link" onClick={() => setQuick(a)}>
-                Open quick view
+                {t("সংক্ষিপ্ত তথ্য খুলুন", "Open quick view")}
               </button>
             </div>
           )}
@@ -108,46 +138,88 @@ export function ApplicationQueue() {
       ))}
       {!rows.length && (
         <p className="empty-state" role="status">
-          No sample applications match. Try another name or category.
+          {t(
+            "কোনো নমুনা আবেদন মেলেনি। অন্য নাম বা ধরন দিয়ে চেষ্টা করুন।",
+            "No sample applications match. Try another name or category.",
+          )}
         </p>
       )}
       <p className="fine queue-foot">
-        Provisional sample categories require human verification. Missing
-        information never means zero risk.
+        {t(
+          "নমুনা মূল্যায়নের ধরন মানুষের যাচাই প্রয়োজন। তথ্য না থাকা মানে ঝুঁকি নেই, এমন নয়।",
+          "Provisional sample categories require human verification. Missing information never means zero risk.",
+        )}
       </p>
       {quick && (
-        <Modal drawer title={quick.name} close={() => setQuick(null)}>
-          <p className="muted">
-            {quick.id} · {quick.occupation}
-            <br />
-            {quick.place}
-          </p>
-          <Badge category={quick.category} />
-          <dl className="summary-list">
+        <Modal
+          className="detail-card"
+          eyebrow={t(
+            "নমুনা আবেদন · কাল্পনিক তথ্য",
+            "Sample application · Fictional data",
+          )}
+          title={
+            <>
+              <span className="avatar large" aria-hidden="true">
+                {quick.initials}
+              </span>
+              <span className="detail-name">
+                {name(quick)}
+                <small lang={language}>
+                  {quick.id} · {bn ? quick.occupationBn : quick.occupation} ·{" "}
+                  {bn ? quick.placeBn : quick.place}
+                </small>
+              </span>
+            </>
+          }
+          close={() => setQuick(null)}
+        >
+          <div className="detail-badge">
+            <Badge category={quick.category} label={cat(quick.category)} />
+          </div>
+          <dl className="detail-stats" lang={language}>
             <div>
-              <dt>Requested loan</dt>
-              <dd>{tk(quick.amount)}</dd>
+              <dt>{t("চাওয়া ঋণ", "Requested loan")}</dt>
+              <dd>{money(quick.amount, language)}</dd>
             </div>
             <div>
-              <dt>Known active lenders</dt>
-              <dd>{quick.lenders ?? "Unknown"}</dd>
+              <dt>{t("পরিচিত সক্রিয় ঋণদাতা", "Known active lenders")}</dt>
+              <dd>
+                {quick.lenders === null
+                  ? t("অজানা", "Unknown")
+                  : bn
+                    ? bnDigits(quick.lenders)
+                    : quick.lenders}
+              </dd>
             </div>
             <div>
-              <dt>Status</dt>
-              <dd>{quick.status}</dd>
+              <dt>{t("অবস্থা", "Status")}</dt>
+              <dd className="detail-status">{status(quick.status)}</dd>
             </div>
           </dl>
-          <p>{quick.note}</p>
+          <blockquote className="detail-note" lang={language}>
+            {bn ? quick.noteBn : quick.note}
+          </blockquote>
           {quick.capacity ? (
-            <SafeLine
-              compact
-              scenario={quick}
-              existing={quick.existing}
-              capacity={quick.capacity}
-            />
+            <div className="detail-safe">
+              <p className="detail-label">
+                {t(
+                  "মাসিক কিস্তি বনাম ঋণরেখা",
+                  "Monthly instalments vs Safe Line",
+                )}
+              </p>
+              <SafeLine
+                compact
+                scenario={quick}
+                existing={quick.existing}
+                capacity={quick.capacity}
+              />
+            </div>
           ) : (
-            <p className="notice">
-              Verify before deciding. Essential information is missing.
+            <p className="notice" lang={language}>
+              {t(
+                "সিদ্ধান্তের আগে যাচাই করুন। জরুরি তথ্য নেই।",
+                "Verify before deciding. Essential information is missing.",
+              )}
             </p>
           )}
           {quick.id === "RB-2041" ? (
@@ -156,12 +228,14 @@ export function ApplicationQueue() {
               to={`/result/${quick.id}`}
               onClick={() => setQuick(null)}
             >
-              Explore household assessment
+              {t("পরিবারের মূল্যায়ন দেখুন", "Explore household assessment")}
             </Link>
           ) : (
-            <p className="fine">
-              Summary-only fictional profile. The complete financial story is
-              demonstrated with Rahima Begum.
+            <p className="fine detail-foot" lang={language}>
+              {t(
+                "শুধু সংক্ষিপ্ত কাল্পনিক প্রোফাইল। পুরো আর্থিক গল্পটি রহিমা বেগমের উদাহরণে দেখানো হয়েছে।",
+                "Summary-only fictional profile. The complete financial story is demonstrated with Rahima Begum.",
+              )}
             </p>
           )}
         </Modal>
@@ -169,25 +243,91 @@ export function ApplicationQueue() {
     </section>
   );
 }
-export default function Dashboard({ listOnly = false, hardship }) {
+function ShockScenarios({ language }) {
+  const t = useWords(language);
+  const groups = [
+    ["natural", t("প্রাকৃতিক দুর্যোগ", "Natural hazards")],
+    ["other", t("অন্যান্য পারিবারিক সংকট", "Other household shocks")],
+  ];
   return (
-    <div className="page workspace">
+    <section className="climate-notice shock-notice">
+      <Icon name="water" />
+      <div className="shock-notice-body">
+        <p>
+          <b>{t("নমুনা সংকট পরিস্থিতি।", "Simulated shock scenarios.")}</b>{" "}
+          {t(
+            "মৌসুমি বা অনিশ্চিত আয়ের পরিবারে বাড়তি পর্যালোচনা লাগতে পারে। একটি বেছে নিয়ে রহিমার মাসে এর প্রভাব দেখুন।",
+            "Households with seasonal or uncertain income may need extra review. Pick one to see its effect on Rahima’s month.",
+          )}
+        </p>
+        {groups.map(([group, title]) => (
+          <div className="shock-group" key={group}>
+            <span className="shock-group-title">{title}</span>
+            <div className="shock-chips">
+              {shocks
+                .filter((s) => s.group === group)
+                .map((s) => (
+                  <Link
+                    key={s.id}
+                    className={`shock-chip ${group}`}
+                    to={`/result/RB-2041?shock=${s.id}#time-machine`}
+                  >
+                    <Icon name={s.icon} size={16} />
+                    {t(s.bn, s.en)}
+                  </Link>
+                ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+export default function Dashboard({
+  listOnly = false,
+  hardship,
+  language = "en",
+}) {
+  const t = useWords(language),
+    bn = language === "bn";
+  return (
+    <div className="page workspace" lang={language}>
       <div className="workspace-meta">
         <span>
-          Kazipur branch <span className="separator">/</span> Officer workspace
+          {t("কাজীপুর শাখা", "Kazipur branch")}{" "}
+          <span className="separator">/</span>{" "}
+          {t("কর্মকর্তার কর্মক্ষেত্র", "Officer workspace")}
         </span>
-        <span>Sample day · 28 November 2026</span>
+        <span>
+          {t("নমুনা দিন · ২৮ নভেম্বর ২০২৬", "Sample day · 28 November 2026")}
+        </span>
       </div>
       <header className="page-heading">
         <div>
           <p className="eyebrow">
-            {listOnly ? "Application queue" : "Good morning, Rafiqul"}
+            {listOnly
+              ? t("আবেদনের তালিকা", "Application queue")
+              : t("শুভ সকাল, রফিকুল", "Good morning, Rafiqul")}
           </p>
           <h1>
             {listOnly ? (
+              bn ? (
+                <>
+                  প্রতিটি আবেদন।
+                  <br />
+                  পেছনে একটি পরিবার।
+                </>
+              ) : (
+                <>
+                  Every application.
+                  <br />A household behind it.
+                </>
+              )
+            ) : bn ? (
               <>
-                Every application.
-                <br />A household behind it.
+                ভালো সিদ্ধান্ত।
+                <br />
+                <span>শক্তিশালী পরিবার।</span>
               </>
             ) : (
               <>
@@ -198,116 +338,154 @@ export default function Dashboard({ listOnly = false, hardship }) {
             )}
           </h1>
           <p>
-            You have <b>8 fictional applications</b> waiting for review.
-            <br />
-            Start with the household that needs a closer look.
+            {bn ? (
+              <>
+                পর্যালোচনার জন্য <b>৮টি কাল্পনিক আবেদন</b> অপেক্ষা করছে।
+                <br />
+                যে পরিবারকে আরও কাছ থেকে দেখা দরকার, সেখান থেকে শুরু করুন।
+              </>
+            ) : (
+              <>
+                You have <b>8 fictional applications</b> waiting for review.
+                <br />
+                Start with the household that needs a closer look.
+              </>
+            )}
           </p>
         </div>
         <Link className="button secondary" to="/assess">
           <Icon name="plus" size={18} />
-          New assessment
+          {t("নতুন মূল্যায়ন", "New assessment")}
         </Link>
       </header>
-      <BranchPulse hardship={hardship} />
+      <BranchPulse hardship={hardship} language={language} />
       {!listOnly && (
         <section className="priority-panel">
           <div className="priority-content">
             <p className="eyebrow">
-              <span className="attention-dot" aria-hidden="true" /> Priority
-              application <span className="separator">/</span> RB-2041
+              <span className="attention-dot" aria-hidden="true" />{" "}
+              {t("অগ্রাধিকার আবেদন", "Priority application")}{" "}
+              <span className="separator">/</span> RB-2041
             </p>
             <div className="priority-person">
               <span className="avatar large">RB</span>
               <div>
-                <h2>Rahima Begum</h2>
+                <h2>{t("রহিমা বেগম", "Rahima Begum")}</h2>
                 <p className="muted">
-                  Small business owner · Kazipur, Sirajganj
+                  {t(
+                    "ক্ষুদ্র ব্যবসায়ী · কাজীপুর, সিরাজগঞ্জ",
+                    "Small business owner · Kazipur, Sirajganj",
+                  )}
                 </p>
               </div>
             </div>
             <div className="priority-facts">
               <div>
-                <span>Requested loan</span>
-                <strong>Tk 40,000</strong>
+                <span>{t("চাওয়া ঋণ", "Requested loan")}</span>
+                <strong>{money(40000, language)}</strong>
               </div>
               <div>
-                <span>Known active lenders</span>
+                <span>{t("পরিচিত সক্রিয় ঋণদাতা", "Known active lenders")}</span>
                 <strong>
-                  04 <small>lenders</small>
+                  {t("০৪", "04")} <small>{t("জন", "lenders")}</small>
                 </strong>
               </div>
             </div>
             <p className="priority-note">
-              On-time repayments tell only half the story. Her requested
-              instalment leaves essential needs under pressure.
+              {t(
+                "সময়মতো কিস্তি দেওয়া গল্পের অর্ধেক মাত্র। চাওয়া কিস্তি দিলে তাঁর সংসারের জরুরি খরচে চাপ পড়ে।",
+                "On-time repayments tell only half the story. Her requested instalment leaves essential needs under pressure.",
+              )}
             </p>
             <Link className="button primary" to="/result/RB-2041">
-              Review application
+              {t("আবেদন পর্যালোচনা করুন", "Review application")}
             </Link>
           </div>
           <div className="priority-visual">
             <div className="visual-title">
-              <span className="eyebrow">Household capacity snapshot</span>
-              <Badge category="Distress-driven" />
+              <span className="eyebrow">
+                {t("পরিবারের সামর্থ্যের চিত্র", "Household capacity snapshot")}
+              </span>
+              <Badge
+                category="Distress-driven"
+                label={bn ? categoryBn["Distress-driven"] : undefined}
+              />
             </div>
             <div className="capacity-statement">
-              <span>Beyond the Safe Line</span>
+              <span>{t("ঋণরেখার বাইরে", "Beyond the Safe Line")}</span>
               <strong>
-                Tk 1,333<span>/month</span>
+                {money(1333, language)}
+                <span>{t("/মাস", "/month")}</span>
               </strong>
               <p>
-                The proposed monthly principal exceeds{" "}
-                <br className="desktop-break" />
-                estimated additional repayment capacity.
+                {bn ? (
+                  "প্রস্তাবিত মাসিক মূল কিস্তি আনুমানিক অতিরিক্ত পরিশোধ সামর্থ্যের চেয়ে বেশি।"
+                ) : (
+                  <>
+                    The proposed monthly principal exceeds{" "}
+                    <br className="desktop-break" />
+                    estimated additional repayment capacity.
+                  </>
+                )}
               </p>
             </div>
             <SafeLine compact scenario={scenarios[0]} />
             <div className="snapshot-labels">
               <span>
-                Existing + proposed
+                {t("বিদ্যমান + প্রস্তাবিত", "Existing + proposed")}
                 <br />
-                <b>Tk 12,333</b>
+                <b>{money(12333, language)}</b>
               </span>
               <span>
-                Total instalment capacity
+                {t("মোট কিস্তির সামর্থ্য", "Total instalment capacity")}
                 <br />
-                <b>Tk 11,000</b>
+                <b>{money(11000, language)}</b>
               </span>
             </div>
             <p className="fine">
-              Predefined illustration · before service charges
+              {t(
+                "পূর্বনির্ধারিত নমুনা · সেবা মাশুল বাদে",
+                "Predefined illustration · before service charges",
+              )}
             </p>
           </div>
         </section>
       )}
-      <div className="climate-notice">
-        <Icon name="water" />
-        <p>
-          <b>Simulated flood scenario.</b> Households with seasonal income may
-          require additional review.
-        </p>
-        <Link to="/result/RB-2041#time-machine">Explore scenario</Link>
-      </div>
+      <ShockScenarios language={language} />
       {hardship && (
         <div className="notice">
           <Icon name="heart" />
           <div>
-            <b>Sample hardship request · Rahima Begum</b>
+            <b>
+              {t(
+                "নমুনা কঠিন সময়ের অনুরোধ · রহিমা বেগম",
+                "Sample hardship request · Rahima Begum",
+              )}
+            </b>
             <p>
-              Borrower has explored Financial SOS. Review assistance or
-              repayment changes; no message was sent.
+              {t(
+                "ঋণগ্রহীতা আর্থিক সহায়তা (SOS) অংশটি দেখেছেন। সহায়তা বা কিস্তি পরিবর্তন পর্যালোচনা করুন; কোনো বার্তা পাঠানো হয়নি।",
+                "Borrower has explored Financial SOS. Review assistance or repayment changes; no message was sent.",
+              )}
             </p>
           </div>
         </div>
       )}
       <details className="hardship-preview">
-        <summary>Sample hardship inbox · 1 predefined request</summary>
+        <summary>
+          {t(
+            "নমুনা কঠিন সময়ের ইনবক্স · ১টি পূর্বনির্ধারিত অনুরোধ",
+            "Sample hardship inbox · 1 predefined request",
+          )}
+        </summary>
         <p>
-          Rahima Begum · Income has fallen · Officer review pending. Explore
-          restructuring and institutional assistance. Relief is not guaranteed.
+          {t(
+            "রহিমা বেগম · আয় কমে গেছে · কর্মকর্তার পর্যালোচনা বাকি। ঋণ পুনর্বিন্যাস ও প্রাতিষ্ঠানিক সহায়তা বিবেচনা করুন। সহায়তা নিশ্চিত নয়।",
+            "Rahima Begum · Income has fallen · Officer review pending. Explore restructuring and institutional assistance. Relief is not guaranteed.",
+          )}
         </p>
       </details>
-      <ApplicationQueue />
+      <ApplicationQueue language={language} />
     </div>
   );
 }

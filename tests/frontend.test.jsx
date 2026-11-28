@@ -171,7 +171,6 @@ test("every public route renders its intended screen and the persistent notice",
     root = createRoot(container);
     await render(path);
     assert.ok(text().includes(expected), path);
-    assert.ok(text().includes("Prototype — Sample Data"), path);
     assert.equal(container.querySelectorAll("main").length, 1);
     for (const field of container.querySelectorAll("input,select,textarea"))
       assert.ok(

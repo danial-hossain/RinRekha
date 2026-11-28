@@ -2,7 +2,7 @@
 // progressive: content stays fully visible without JavaScript, without
 // IntersectionObserver (tests, old browsers) and under reduced motion.
 import { useEffect, useState } from "react";
-import { applications } from "./data.js";
+import { applications, bnDigits } from "./data.js";
 
 const reducedMotion = () =>
   typeof window !== "undefined" &&
@@ -110,11 +110,9 @@ export function ChapterNav({ chapters }) {
             className={active === id ? "active" : ""}
             aria-current={active === id ? "true" : undefined}
             onClick={() =>
-              document
-                .getElementById(id)
-                ?.scrollIntoView({
-                  behavior: reducedMotion() ? "auto" : "smooth",
-                })
+              document.getElementById(id)?.scrollIntoView({
+                behavior: reducedMotion() ? "auto" : "smooth",
+              })
             }
           >
             <span aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
@@ -144,10 +142,10 @@ export function Stitch({ className = "" }) {
 
 /* Jamuna char-land at golden hour: homestead, paddy rows, a nouka on the
    river and the Safe Line as a protective high-water mark. */
-export function RiverScene({ variant = "hero", flood = false }) {
+export function RiverScene({ variant = "hero", flood = false, mode = "" }) {
   return (
     <div
-      className={`river-scene ${variant} ${flood ? "flooding" : ""}`}
+      className={`river-scene ${variant} ${flood ? "flooding" : ""} ${mode}`}
       aria-hidden="true"
     >
       <svg viewBox="0 0 1440 380" preserveAspectRatio="xMidYMax slice">
@@ -259,41 +257,52 @@ export function RiverScene({ variant = "hero", flood = false }) {
 }
 
 /* Branch day at a glance, derived from the fictional queue. */
-export function BranchPulse({ hardship }) {
+export function BranchPulse({ hardship, language = "en" }) {
+  const bn = language === "bn";
   const beyond = applications.filter((a) => a.over > 0).length;
   const missing = applications.filter((a) => a.capacity == null).length;
   const within = applications.filter((a) => a.capacity && !a.over).length;
+  const n = (v) => {
+    const s = String(v).padStart(2, "0");
+    return bn ? bnDigits(s) : s;
+  };
   const items = [
     [
-      String(applications.length).padStart(2, "0"),
-      "Households in today’s queue",
+      n(applications.length),
+      bn ? "আজকের তালিকায় পরিবার" : "Households in today’s queue",
       "petrol",
     ],
     [
-      String(beyond).padStart(2, "0"),
-      "Requests beyond their Safe Line",
+      n(beyond),
+      bn ? "ঋণরেখার বাইরে আবেদন" : "Requests beyond their Safe Line",
       "distress",
     ],
     [
-      String(within).padStart(2, "0"),
-      "Requests within estimated capacity",
+      n(within),
+      bn ? "আনুমানিক সামর্থ্যের মধ্যে আবেদন" : "Requests within estimated capacity",
       "positive",
     ],
     [
-      String(missing).padStart(2, "0"),
-      "Profiles awaiting essential records",
+      n(missing),
+      bn ? "জরুরি তথ্যের অপেক্ষায়" : "Profiles awaiting essential records",
       "bronze",
     ],
-    [hardship ? "02" : "01", "Hardship conversations to hold", "orange"],
+    [
+      n(hardship ? 2 : 1),
+      bn ? "কঠিন সময়ের আলাপ বাকি" : "Hardship conversations to hold",
+      "orange",
+    ],
   ];
   return (
     <section
       className="branch-pulse"
-      aria-label="Sample branch day at a glance"
+      aria-label={
+        bn ? "আজকের শাখার সংক্ষিপ্ত চিত্র" : "Sample branch day at a glance"
+      }
     >
-      {items.map(([n, label, tone]) => (
-        <div key={label} className={`pulse-item ${tone}`}>
-          <strong>{n}</strong>
+      {items.map(([v, label, tone]) => (
+        <div key={tone} className={`pulse-item ${tone}`}>
+          <strong>{v}</strong>
           <span>{label}</span>
         </div>
       ))}

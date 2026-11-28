@@ -1,5 +1,19 @@
 ﻿// Fixed fictional fixtures; no model, live records, or financial analysis.
 export const tk = (n) => "Tk " + n.toLocaleString("en-IN");
+export const bnDigits = (v) => String(v).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[d]);
+// Amount in the reader's language: "Tk 3,500" or "৳৩,৫০০".
+export const money = (n, language = "en") =>
+  language === "bn" ? "৳" + bnDigits(n.toLocaleString("en-IN")) : tk(n);
+export const categoryBn = {
+  Productive: "উৎপাদনশীল",
+  Stretched: "চাপে আছে",
+  "Distress-driven": "সংকট-চালিত",
+  "Insufficient Data": "অপর্যাপ্ত তথ্য",
+};
+export const statusBn = {
+  "Awaiting review": "পর্যালোচনার অপেক্ষায়",
+  "Information needed": "তথ্য প্রয়োজন",
+};
 export const categories = [
   "Productive",
   "Stretched",
@@ -96,6 +110,10 @@ export const loans = [
 export const applications = [
   {
     id: "RB-2041",
+    nameBn: "রহিমা বেগম",
+    occupationBn: "ক্ষুদ্র ব্যবসায়ী",
+    placeBn: "কাজীপুর, সিরাজগঞ্জ",
+    noteBn: "চাওয়া কিস্তি দিলে সংসারের জরুরি খরচের জন্য খুব কম থাকে।",
     name: "Rahima Begum",
     initials: "RB",
     occupation: "Small business owner",
@@ -112,6 +130,10 @@ export const applications = [
   },
   {
     id: "RB-2057",
+    nameBn: "শাহানা আক্তার",
+    occupationBn: "দর্জি",
+    placeBn: "কাজীপুর, সিরাজগঞ্জ",
+    noteBn: "মৌসুমি আয় ও নিজের দেওয়া সেলাইয়ের আয় যাচাই করা প্রয়োজন।",
     name: "Shahana Akter",
     initials: "SA",
     occupation: "Tailor",
@@ -128,6 +150,11 @@ export const applications = [
   },
   {
     id: "RB-2063",
+    nameBn: "করিম মিয়া",
+    occupationBn: "মুদি দোকানদার",
+    placeBn: "কাজীপুর বাজার",
+    noteBn:
+      "নমুনা বাজেটে প্রস্তাবিত কিস্তির জায়গা আছে। তবু কর্মকর্তার পর্যালোচনা প্রয়োজন।",
     name: "Karim Mia",
     initials: "KM",
     occupation: "Grocery shop owner",
@@ -144,6 +171,10 @@ export const applications = [
   },
   {
     id: "RB-2068",
+    nameBn: "নাসিমা খাতুন",
+    occupationBn: "কৃষি শ্রমিক",
+    placeBn: "চর গিরিশ",
+    noteBn: "জরুরি খরচ ও বিদ্যমান ঋণের তথ্য নেই। সিদ্ধান্তের আগে যাচাই করুন।",
     name: "Nasima Khatun",
     initials: "NK",
     occupation: "Agricultural worker",
@@ -156,6 +187,10 @@ export const applications = [
   },
   {
     id: "RB-2070",
+    nameBn: "আব্দুল হালিম",
+    occupationBn: "বাজার ব্যবসায়ী",
+    placeBn: "কাজীপুর বাজার",
+    noteBn: "নমুনা আয় স্থিতিশীল; শর্ত বিবেচনার আগে নথি নিশ্চিত করুন।",
     name: "Abdul Halim",
     initials: "AH",
     occupation: "Market trader",
@@ -172,6 +207,10 @@ export const applications = [
   },
   {
     id: "RB-2072",
+    nameBn: "রোকেয়া বেগম",
+    occupationBn: "হাঁস-মুরগি খামারি",
+    placeBn: "নাটুয়ারপাড়া",
+    noteBn: "নমুনা আবেদনটি মাসিক সামর্থ্যের চেয়ে বেশি।",
     name: "Rokeya Begum",
     initials: "RB",
     occupation: "Poultry farmer",
@@ -188,6 +227,10 @@ export const applications = [
   },
   {
     id: "RB-2074",
+    nameBn: "জামাল উদ্দিন",
+    occupationBn: "রিকশাচালক",
+    placeBn: "কাজীপুর",
+    noteBn: "আয়ের নথি ও অনানুষ্ঠানিক ঋণের তথ্য যাচাই হয়নি।",
     name: "Jamal Uddin",
     initials: "JU",
     occupation: "Rickshaw driver",
@@ -200,6 +243,10 @@ export const applications = [
   },
   {
     id: "RB-2076",
+    nameBn: "মর্জিনা খাতুন",
+    occupationBn: "তাঁতি",
+    placeBn: "নাটুয়ারপাড়া",
+    noteBn: "অপ্রত্যাশিত খরচের জন্য খুব কম জায়গা আছে।",
     name: "Morjina Khatun",
     initials: "MK",
     occupation: "Weaver",
@@ -330,3 +377,134 @@ export const incomeAllocation = [
     tone: "available",
   },
 ];
+// Hypothetical household shocks for the Financial Time Machine. Each applies
+// a fixed income cut and/or extra monthly cost to Rahima's sample month
+// (Tk 25,000 income; Tk 23,000 essentials + instalments + buffer). These are
+// illustrations, not forecasts, and never an automatic rejection criterion.
+export const shocks = [
+  {
+    id: "normal",
+    group: "none",
+    icon: "check",
+    en: "Normal conditions",
+    bn: "স্বাভাবিক অবস্থা",
+    cut: 0,
+    extra: 0,
+    story:
+      "In a normal month, household income covers essential costs, existing instalments and the emergency buffer — with little left over.",
+  },
+  {
+    id: "flood",
+    group: "natural",
+    icon: "water",
+    en: "Flood",
+    bn: "বন্যা",
+    cut: 0.25,
+    extra: 0,
+    story:
+      "Suppose a flood reduces net income by 25%. Everyday costs and existing obligations do not automatically fall with it.",
+    context:
+      "Monsoon flooding on the Jamuna can stop work and trade in Sirajganj for weeks.",
+  },
+  {
+    id: "cyclone",
+    group: "natural",
+    icon: "wind",
+    en: "Cyclone",
+    bn: "ঘূর্ণিঝড়",
+    cut: 0.35,
+    extra: 2000,
+    extraLabel: "home repairs",
+    story:
+      "Suppose a cyclone cuts net income by 35% and adds Tk 2,000 a month for home repairs.",
+    context:
+      "Cyclones and storm surge hit coastal districts such as Khulna, Satkhira and Barguna, damaging homes, boats and crops.",
+  },
+  {
+    id: "erosion",
+    group: "natural",
+    icon: "land",
+    en: "Riverbank erosion",
+    bn: "নদীভাঙন",
+    cut: 0.4,
+    extra: 3000,
+    extraLabel: "relocation and rent",
+    story:
+      "Suppose riverbank erosion cuts net income by 40% and adds Tk 3,000 a month for relocation and rent.",
+    context:
+      "Char and riverbank households along the Jamuna in Sirajganj can lose land, homes and shops to erosion.",
+  },
+  {
+    id: "drought",
+    group: "natural",
+    icon: "sun",
+    en: "Drought & heatwave",
+    bn: "খরা ও তাপপ্রবাহ",
+    cut: 0.2,
+    extra: 500,
+    extraLabel: "water and irrigation",
+    story:
+      "Suppose a drought and heatwave cut net income by 20% and add Tk 500 a month for water and irrigation.",
+    context:
+      "Dry spells in the north-west Barind region reduce harvests and farm work.",
+  },
+  {
+    id: "illness",
+    group: "other",
+    icon: "cross",
+    en: "Health emergency",
+    bn: "স্বাস্থ্য সংকট",
+    cut: 0.3,
+    extra: 4000,
+    extraLabel: "medical costs",
+    story:
+      "Suppose the main earner falls ill: net income drops by 30% and medical costs add Tk 4,000 a month.",
+    context:
+      "Illness of the main earner is one of the most common reasons households fall behind.",
+  },
+  {
+    id: "prices",
+    group: "other",
+    icon: "tag",
+    en: "Price rise",
+    bn: "দ্রব্যমূল্য বৃদ্ধি",
+    cut: 0,
+    extra: 3000,
+    extraLabel: "costlier essentials (+25%)",
+    story:
+      "Suppose rice, oil and fuel prices rise: essentials cost 25% more (Tk 3,000) while income stays the same.",
+    context:
+      "Food and fuel price rises increase essential spending without increasing income.",
+  },
+  {
+    id: "remittance",
+    group: "other",
+    icon: "send",
+    en: "Lost remittance",
+    bn: "রেমিট্যান্স বন্ধ",
+    cut: 0.2,
+    extra: 0,
+    story:
+      "Suppose a family member working abroad or in Dhaka loses work and stops sending money: net income falls by 20%.",
+    context:
+      "Many households rely on money sent home by family members working abroad or in cities.",
+  },
+  {
+    id: "fire",
+    group: "other",
+    icon: "flame",
+    en: "Market fire",
+    bn: "বাজারে অগ্নিকাণ্ড",
+    cut: 0.5,
+    extra: 0,
+    story:
+      "Suppose a market fire destroys shop stock and stops trade: net income falls by 50%.",
+    context:
+      "Market and shop fires can destroy a small business's stock overnight.",
+  },
+];
+export const shockMonth = (shock) => {
+  const income = Math.round(25000 * (1 - shock.cut));
+  const commitments = 23000 + shock.extra;
+  return { income, commitments, outcome: income - commitments };
+};

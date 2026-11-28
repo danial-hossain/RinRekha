@@ -62,6 +62,30 @@ export function Icon({ name = "line", size = 22 }) {
         <path d="m8 12 3 3 5-6" />
       </>
     ),
+    wind: <path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7" />,
+    land: <path d="M3 9h7l2 3h9M3 15q3-3 6 0t6 0 6 0M3 20q3-3 6 0t6 0 6 0" />,
+    sun: (
+      <>
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </>
+    ),
+    cross: (
+      <>
+        <rect x="3" y="3" width="18" height="18" rx="4" />
+        <path d="M12 8v8M8 12h8" />
+      </>
+    ),
+    tag: (
+      <>
+        <path d="M3 12V4h8l10 10-8 8z" />
+        <circle cx="7.5" cy="7.5" r="1.5" />
+      </>
+    ),
+    send: <path d="M4 12 20 4l-6 16-3-7z" />,
+    flame: (
+      <path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 1 1 2 2 2 3 1-2 1-4 1-7Z" />
+    ),
   };
   return (
     <svg
@@ -79,12 +103,12 @@ export function Icon({ name = "line", size = 22 }) {
     </svg>
   );
 }
-export function Badge({ category }) {
+export function Badge({ category, label }) {
   return (
     <span
       className={`badge ${category === "Productive" ? "good" : category === "Stretched" ? "warn" : category === "Distress-driven" ? "bad" : "neutral"}`}
     >
-      {category}
+      {label || category}
     </span>
   );
 }
@@ -237,7 +261,14 @@ export function SafeLine({
     </div>
   );
 }
-export function Modal({ title, children, close, drawer = false }) {
+export function Modal({
+  title,
+  children,
+  close,
+  drawer = false,
+  className = "",
+  eyebrow = "Demonstration · Sample data",
+}) {
   const ref = useRef(null),
     titleId = useId();
   useEffect(() => {
@@ -249,14 +280,14 @@ export function Modal({ title, children, close, drawer = false }) {
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className={drawer ? "drawer" : "modal"}
+      className={`${drawer ? "drawer" : "modal"} ${className}`}
       onCancel={close}
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}
     >
       <div className="modal-top">
-        <p className="eyebrow">Demonstration · Sample data</p>
+        <p className="eyebrow">{eyebrow}</p>
         <button
           className="icon-button"
           aria-label="Close dialog"
@@ -268,17 +299,6 @@ export function Modal({ title, children, close, drawer = false }) {
       <h2 id={titleId}>{title}</h2>
       {children}
     </dialog>
-  );
-}
-export function PrototypeNotice() {
-  return (
-    <div className="prototype">
-      <Icon name="shield" size={14} />
-      <span>Prototype — Sample Data</span>
-      <span className="prototype-detail">
-        No live AI, integrations or lending decisions
-      </span>
-    </div>
   );
 }
 export function Field({ label, value, onChange, hint, ...rest }) {

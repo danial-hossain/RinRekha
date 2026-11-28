@@ -9,7 +9,7 @@
   --glow-orange: rgba(217, 119, 50, 0.14);
   --glow-petrol: rgba(28, 107, 131, 0.09);
   --lift: 0 18px 50px rgba(67, 51, 26, 0.12), 0 2px 6px rgba(67, 51, 26, 0.05);
-  --nav-offset: 31px;
+  --nav-offset: 0px;
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -93,11 +93,11 @@
 }
 @media (min-width: 1121px) {
   :root {
-    --nav-offset: 116px;
+    --nav-offset: 85px;
   }
   .topbar {
     position: sticky;
-    top: 30px;
+    top: 0;
     z-index: 30;
     min-height: 84px;
     padding-top: 14px;
@@ -1724,5 +1724,332 @@ dialog::backdrop {
   .ticker ul {
     flex-wrap: wrap;
     justify-content: center;
+  }
+}
+
+/* =========================================================
+   Shock scenarios (natural hazards + household shocks)
+   ========================================================= */
+.shock-picker {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 30px;
+}
+.shock-group-title {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bronze);
+  margin-bottom: 8px;
+}
+.shock-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.shock-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--stone);
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--charcoal);
+  font-size: 0.8125rem;
+  text-decoration: none;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.shock-chip svg {
+  flex-shrink: 0;
+}
+.shock-chip.natural svg {
+  color: var(--petrol);
+}
+.shock-chip.other svg {
+  color: #a8561b;
+}
+.shock-chip:hover {
+  transform: translateY(-2px);
+  background: var(--white);
+  box-shadow: 0 8px 18px rgba(67, 51, 26, 0.08);
+}
+.shock-chip.selected {
+  background: linear-gradient(135deg, #1f7690, #155a6f);
+  border-color: #155a6f;
+  color: var(--white);
+  box-shadow: 0 8px 18px rgba(28, 107, 131, 0.25);
+}
+.shock-chip.selected svg {
+  color: var(--white);
+}
+.shock-context {
+  font-size: 0.875rem;
+  color: var(--taupe);
+  border-left: 2px solid var(--sand);
+  padding-left: 12px;
+  margin: -10px 0 22px;
+}
+.stress-context > p:first-child {
+  margin-top: 0;
+}
+
+/* Only water hazards fill the ledger with water */
+.stress-ledger.flood .flood-water {
+  height: 0;
+}
+.stress-ledger.watery .flood-water {
+  height: 62%;
+}
+.stress-ledger:not(.watery) .flood-water svg {
+  display: none;
+}
+
+/* Workspace: scenario links in place of the single flood notice */
+.shock-notice {
+  align-items: flex-start;
+  padding-top: 18px;
+  padding-bottom: 22px;
+}
+.shock-notice > svg {
+  margin-top: 4px;
+}
+.shock-notice-body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+}
+.shock-notice .shock-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.shock-notice .shock-group-title {
+  margin: 0;
+  min-width: 170px;
+}
+.shock-notice .shock-chips a.shock-chip {
+  display: inline-flex;
+  min-height: 36px;
+  padding: 5px 12px;
+}
+
+/* River scene moods */
+.river-scene.storm svg {
+  filter: saturate(0.55) brightness(0.82);
+}
+.river-scene.storm .rs-sun {
+  opacity: 0.15;
+}
+.river-scene.storm::after,
+.river-scene.smoke::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.river-scene.storm::after {
+  background: repeating-linear-gradient(
+    105deg,
+    transparent 0 14px,
+    rgba(255, 255, 255, 0.28) 14px 15px
+  );
+  background-size: 200px 200px;
+  animation: rain 0.5s linear infinite;
+}
+.river-scene.storm .rs-boat {
+  animation-duration: 1.4s;
+}
+.river-scene.dry svg {
+  filter: sepia(0.45) saturate(1.2) brightness(1.04);
+}
+.river-scene.dry .rs-river {
+  transform: translateY(26px);
+}
+.river-scene.dry .rs-sun {
+  transform: scale(1.25);
+}
+.river-scene.smoke svg {
+  filter: saturate(0.7) brightness(0.9);
+}
+.river-scene.smoke::after {
+  background: radial-gradient(
+    60% 80% at 38% 60%,
+    rgba(90, 70, 60, 0.35),
+    transparent 70%
+  );
+}
+.river-scene {
+  position: relative;
+}
+@keyframes rain {
+  to {
+    background-position: -40px 200px;
+  }
+}
+
+@media (max-width: 800px) {
+  .shock-notice .shock-group-title {
+    min-width: 0;
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .river-scene.storm::after {
+    animation: none;
+  }
+}
+
+/* =========================================================
+   Application detail: centered pop-up card
+   ========================================================= */
+.modal.detail-card {
+  width: min(94vw, 560px);
+  max-width: min(94vw, 560px);
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--white);
+  overflow: auto;
+  animation: card-pop 0.28s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.detail-card > .modal-top {
+  margin: 0;
+  padding: 16px 20px 0 26px;
+  background: linear-gradient(160deg, #f3ead7, #f8f3e8);
+}
+.detail-card > .modal-top .icon-button {
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.7);
+}
+.detail-card > h2 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0;
+  padding: 12px 26px 22px;
+  background: linear-gradient(160deg, #f3ead7, #f8f3e8);
+  border-bottom: 1px solid var(--stone);
+}
+.detail-card > h2 .avatar {
+  background: var(--white);
+  box-shadow: 0 6px 16px rgba(67, 51, 26, 0.12);
+}
+.detail-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.detail-name small {
+  font-family: var(--body);
+  font-size: 0.8125rem;
+  color: var(--taupe);
+  letter-spacing: 0;
+  margin-top: 4px;
+}
+.detail-card > :not(.modal-top):not(h2) {
+  margin-left: 26px;
+  margin-right: 26px;
+}
+.detail-badge {
+  margin-top: 20px;
+}
+.detail-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-top: 16px;
+  margin-bottom: 0;
+}
+.detail-stats > div {
+  padding: 14px 14px 12px;
+  border: 1px solid var(--stone);
+  border-radius: 12px;
+  background: var(--cream);
+}
+.detail-stats dt {
+  font-size: 0.75rem;
+  color: var(--taupe);
+  line-height: 1.4;
+}
+.detail-stats dd {
+  margin: 6px 0 0;
+  font-size: 1.15rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--charcoal);
+}
+.detail-stats dd.detail-status {
+  font-size: 0.875rem;
+  color: var(--petrol);
+}
+.detail-note {
+  margin-top: 18px;
+  margin-bottom: 0;
+  padding: 14px 16px;
+  border-left: 3px solid var(--orange);
+  border-radius: 0 10px 10px 0;
+  background: var(--ochre-surface);
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  color: var(--charcoal);
+}
+.detail-safe {
+  margin-top: 18px;
+}
+.detail-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bronze);
+  margin-bottom: 6px;
+}
+.detail-card > .notice {
+  margin-top: 18px;
+}
+.detail-card > .button.full {
+  margin-top: 22px;
+  margin-bottom: 26px;
+  width: auto;
+  display: flex;
+}
+.detail-foot {
+  margin-top: 18px;
+  margin-bottom: 24px;
+}
+@keyframes card-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (max-width: 560px) {
+  .detail-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .detail-stats > div:last-child {
+    grid-column: 1 / -1;
+  }
+  .detail-card > :not(.modal-top):not(h2) {
+    margin-left: 18px;
+    margin-right: 18px;
+  }
+  .detail-card > h2 {
+    padding: 10px 18px 18px;
+    font-size: 1.35rem;
   }
 }

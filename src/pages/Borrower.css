@@ -1698,7 +1698,7 @@ progress::-moz-progress-bar {
   .b-side:has(.stack-actions),
   .b-side:has(.privacy-note) {
     position: sticky;
-    top: calc(var(--nav-offset, 31px) + 20px);
+    top: calc(var(--nav-offset, 0px) + 20px);
   }
   .answers-card {
     display: block;
@@ -1842,7 +1842,7 @@ progress::-moz-progress-bar {
   }
   .sos-layout > .b-main {
     position: sticky;
-    top: calc(var(--nav-offset, 31px) + 20px);
+    top: calc(var(--nav-offset, 0px) + 20px);
   }
   .sos-layout > .b-side {
     position: static;

@@ -7,6 +7,8 @@ import {
   reasons,
   tk,
   incomeAllocation,
+  shocks,
+  shockMonth,
 } from "../data.js";
 import {
   Badge,
@@ -402,39 +404,77 @@ export function ExplainableAssessment() {
     </Section>
   );
 }
+const WATER_SHOCKS = ["flood", "cyclone", "erosion"];
+const sceneMode = { cyclone: "storm", drought: "dry", fire: "smoke" };
 export function TimeMachine() {
-  const [flood, setFlood] = useState(false);
+  const { search } = useLocation();
+  const requested = new window.URLSearchParams(search).get("shock");
+  const [id, setId] = useState(
+    shocks.some((x) => x.id === requested) ? requested : "normal",
+  );
+  const s = shocks.find((x) => x.id === id);
+  const { income, commitments, outcome } = shockMonth(s);
+  const normal = id === "normal";
+  const water = WATER_SHOCKS.includes(id);
+  const scale = 27000;
+  const groups = [
+    ["none", "Baseline"],
+    ["natural", "Natural hazards"],
+    ["other", "Other household shocks"],
+  ];
   return (
     <Section
       id="time-machine"
       className="time-machine"
       eyebrow="Financial Time Machine"
       title="When the month does not go to plan."
-      sub="A hypothetical income stress test. Not a forecast or a real location assessment."
+      sub="Hypothetical shocks a Bangladeshi household can face — natural hazards and everyday crises. Not a forecast or a real location assessment."
     >
-      <RiverScene variant="mini" flood={flood} />
+      <RiverScene variant="mini" flood={water} mode={sceneMode[id]} />
+      <div className="shock-picker">
+        {groups.map(([group, title]) => (
+          <div
+            className="shock-picker-group"
+            role="group"
+            aria-label={title}
+            key={group}
+          >
+            <span className="shock-group-title">{title}</span>
+            <div className="shock-chips">
+              {shocks
+                .filter((x) => x.group === group)
+                .map((x) => (
+                  <button
+                    key={x.id}
+                    type="button"
+                    className={`shock-chip ${group} ${id === x.id ? "selected" : ""}`}
+                    aria-pressed={id === x.id}
+                    onClick={() => setId(x.id)}
+                  >
+                    <Icon name={x.icon} size={16} />
+                    {x.group === "none" ? x.en : `${x.en} scenario`}
+                  </button>
+                ))}
+            </div>
+          </div>
+        ))}
+      </div>
       <div className="stress-layout">
         <div className="stress-context">
-          <Toggle
-            label="Hypothetical climate scenario"
-            value={flood}
-            onChange={setFlood}
-            options={[
-              { label: "Normal conditions", value: false },
-              { label: "Flood scenario", value: true },
-            ]}
-          />
-          <p>
-            {flood
-              ? "Suppose a flood reduces net income by 25%. Everyday costs and existing obligations do not automatically fall with it."
-              : "In a normal month, household income covers essential costs, existing instalments and the emergency buffer — with little left over."}
-          </p>
+          <p>{s.story}</p>
+          {s.context && <p className="shock-context">{s.context}</p>}
           <span className="stress-assumption">
-            Fixed commitments & buffer: <b>Tk 23,000</b>
+            Fixed commitments & buffer: <b>{tk(commitments)}</b>
+            {s.extra > 0 && (
+              <>
+                {" "}
+                (includes {tk(s.extra)} {s.extraLabel})
+              </>
+            )}
           </span>
         </div>
         <div
-          className={`stress-ledger ${flood ? "flood" : ""}`}
+          className={`stress-ledger ${normal ? "" : "flood"} ${water ? "watery" : ""}`}
           aria-live="polite"
         >
           <div className="flood-water" aria-hidden="true">
@@ -444,29 +484,33 @@ export function TimeMachine() {
           </div>
           <div className="stress-ledger-title">
             <span>
-              {flood ? "Hypothetical flood month" : "A normal sample month"}
+              {normal
+                ? "A normal sample month"
+                : `Hypothetical month: ${s.en.toLowerCase()}`}
             </span>
             <small>Monthly amounts</small>
           </div>
           <div className="stress-bar-row">
             <span>Net income</span>
             <div>
-              <i style={{ width: flood ? "75%" : "100%" }} />
+              <i style={{ width: `${(income / scale) * 100}%` }} />
             </div>
-            <b>{flood ? "Tk 18,750" : "Tk 25,000"}</b>
+            <b>{tk(income)}</b>
           </div>
           <div className="stress-bar-row commitments">
             <span>Commitments</span>
             <div>
-              <i style={{ width: "92%" }} />
+              <i style={{ width: `${(commitments / scale) * 100}%` }} />
             </div>
-            <b>Tk 23,000</b>
+            <b>{tk(commitments)}</b>
           </div>
           <div className="stress-outcome">
-            <span>{flood ? "Budget shortfall" : "Additional capacity"}</span>
-            <strong>{flood ? "− Tk 4,250" : "Tk 2,000"}</strong>
+            <span>
+              {outcome < 0 ? "Budget shortfall" : "Additional capacity"}
+            </span>
+            <strong>{outcome < 0 ? `− ${tk(-outcome)}` : tk(outcome)}</strong>
             <small>
-              {flood
+              {outcome < 0
                 ? "Existing needs exceed income before a new loan."
                 : "Only this amount remains for an additional instalment."}
             </small>
@@ -483,8 +527,9 @@ export function TimeMachine() {
         </ul>
       </div>
       <p className="fine">
-        Climate exposure is never an automatic rejection criterion. These are
-        sample response options, not guaranteed assistance.
+        Exposure to a hazard or household shock is never an automatic rejection
+        criterion. Figures are fixed illustrations before service charges; the
+        responses are samples, not guaranteed assistance.
       </p>
     </Section>
   );

@@ -13,7 +13,7 @@ import NewAssessment from "./pages/NewAssessment.jsx";
 import Result from "./pages/Result.jsx";
 import HowItWorks from "./pages/HowItWorks.jsx";
 import Borrower from "./pages/Borrower.jsx";
-import { Icon, PrototypeNotice } from "./components.jsx";
+import { Icon } from "./components.jsx";
 import {
   PrincipleTicker,
   RiverScene,
@@ -188,16 +188,33 @@ export default function App() {
   const location = useLocation(),
     nav = useNavigate();
   const borrower = location.pathname.startsWith("/borrower"),
-    entry = location.pathname === "/";
+    entry = location.pathname === "/",
+    workspacePage = ["/workspace", "/applications"].includes(location.pathname);
   const [language, setLanguage] = useState("bn"),
+    [officerLanguage, setOfficerLanguage] = useState("en"),
     [hardship, setHardship] = useState(false);
+  // The borrower portal and the officer workspace keep separate languages.
+  const activeLanguage = borrower ? language : officerLanguage,
+    setActiveLanguage = borrower ? setLanguage : setOfficerLanguage,
+    officerBn = workspacePage && officerLanguage === "bn";
   const scrolled = useScrolledFlag();
   useScrollReveal(location.pathname);
   useEffect(() => {
     window.scrollTo(0, 0);
     document.title = `RinRekha · ${borrower ? "Borrower Portal" : entry ? "Responsible lending" : "Officer Workspace"}`;
-    document.documentElement.lang = borrower ? language : "en";
-  }, [location.pathname, borrower, entry, language]);
+    document.documentElement.lang = borrower
+      ? language
+      : workspacePage
+        ? officerLanguage
+        : "en";
+  }, [
+    location.pathname,
+    borrower,
+    entry,
+    language,
+    workspacePage,
+    officerLanguage,
+  ]);
   return (
     <div
       className={`app ${borrower ? "borrower-app" : ""} ${entry ? "entry-app" : ""}`}
@@ -213,32 +230,31 @@ export default function App() {
       >
         Skip to content
       </a>
-      <PrototypeNotice />
       <header className={`topbar ${scrolled ? "scrolled" : ""}`}>
         <Logo />
         {!entry && !borrower && (
           <nav className="glass-nav" aria-label="Officer navigation">
             {[
-              ["/workspace", "Workspace"],
-              ["/applications", "Applications"],
-              ["/assess", "New Assessment"],
-              ["/how", "How It Works"],
-            ].map(([url, label]) => (
-              <NavLink key={url} to={url}>
-                {label}
+              ["/workspace", "Workspace", "কর্মক্ষেত্র"],
+              ["/applications", "Applications", "আবেদনসমূহ"],
+              ["/assess", "New Assessment", "নতুন মূল্যায়ন"],
+              ["/how", "How It Works", "কীভাবে কাজ করে"],
+            ].map(([url, label, labelBn]) => (
+              <NavLink key={url} to={url} lang={officerBn ? "bn" : "en"}>
+                {officerBn ? labelBn : label}
               </NavLink>
             ))}
           </nav>
         )}
         <div className="header-actions">
-          {borrower && (
+          {(borrower || workspacePage) && (
             <label className="language-control">
-              <span>{language === "bn" ? "ভাষা" : "Language"}</span>
+              <span>{activeLanguage === "bn" ? "ভাষা" : "Language"}</span>
               <select
                 className="language-button"
                 aria-label="Language / ভাষা"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
+                value={activeLanguage}
+                onChange={(e) => setActiveLanguage(e.target.value)}
               >
                 <option value="bn" lang="bn">
                   বাংলা
@@ -284,11 +300,19 @@ export default function App() {
           <Route path="/" element={<Entry />} />
           <Route
             path="/workspace"
-            element={<Dashboard hardship={hardship} />}
+            element={
+              <Dashboard hardship={hardship} language={officerLanguage} />
+            }
           />
           <Route
             path="/applications"
-            element={<Dashboard listOnly hardship={hardship} />}
+            element={
+              <Dashboard
+                listOnly
+                hardship={hardship}
+                language={officerLanguage}
+              />
+            }
           />
           <Route path="/assess" element={<NewAssessment />} />
           <Route path="/result/:id" element={<Result />} />
