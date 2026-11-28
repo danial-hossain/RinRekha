@@ -1,118 +1,314 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { borrowers, tk, sum } from '../data.js'
-import { Section } from '../components.jsx'
-
-const STEPS = [
-  'Checking consent and matching National ID',
-  'Fetching MF-CIB records (simulated)',
-  'Building cash-flow and debt features',
-  'Scoring spiral risk and climate stress',
-  'Preparing explanation and safe loan terms',
-]
-
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { assessmentFields, loans, tk } from "../data.js";
+import { Field, Icon, Toggle } from "../components.jsx";
+const titles = [
+  "Household Profile",
+  "Income and Expenses",
+  "Existing Loans",
+  "New Loan Request",
+  "Review Information",
+];
+const demoSteps = [
+  "Reviewing sample household finances.",
+  "Displaying known debt obligations.",
+  "Preparing illustrative financial scenarios.",
+  "Loading sample recommendations.",
+];
+const loanFields = [
+  ["type", "Lender type"],
+  ["balance", "Outstanding amount (Tk)"],
+  ["monthly", "Instalment amount (Tk)"],
+  ["frequency", "Repayment frequency"],
+  ["purpose", "Loan purpose"],
+  ["status", "Verification status"],
+];
 export default function NewAssessment() {
-  const b = borrowers['RB-2041']
-  const nav = useNavigate()
-  const [running, setRunning] = useState(false)
-  const [step, setStep] = useState(0)
-
+  const [loanDrafts, setLoanDrafts] = useState(() =>
+    loans.map((l) => ({ ...l, frequency: "Monthly" })),
+  );
+  const [bankDraft, setBankDraft] = useState({
+    type: "Bank",
+    balance: "",
+    monthly: "",
+    frequency: "Monthly",
+    purpose: "Business",
+    status: "Unverified",
+  });
+  const nav = useNavigate(),
+    [step, setStep] = useState(0),
+    [values, setValues] = useState(() =>
+      Object.fromEntries(
+        assessmentFields.flat().map(([key, , value]) => [key, value]),
+      ),
+    ),
+    [source, setSource] = useState("Manual entry"),
+    [loaded, setLoaded] = useState(false),
+    [consent, setConsent] = useState(false),
+    [running, setRunning] = useState(false),
+    [sequence, setSequence] = useState(0),
+    [error, setError] = useState("");
   useEffect(() => {
-    if (!running) return
-    if (step >= STEPS.length) {
-      nav(`/result/${b.id}`)
-      return
-    }
-    const t = setTimeout(() => setStep((s) => s + 1), 550)
-    return () => clearTimeout(t)
-  }, [running, step, nav, b.id])
-
+    if (!running) return;
+    const t = setTimeout(
+      () =>
+        sequence === 3 ? nav("/result/RB-2041") : setSequence((s) => s + 1),
+      600,
+    );
+    return () => clearTimeout(t);
+  }, [running, sequence, nav]);
+  function next(e) {
+    e.preventDefault();
+    setError("");
+    if (step === 4) {
+      if (!consent) {
+        setError("Acknowledge the demonstration consent before continuing.");
+        return;
+      }
+      setRunning(true);
+    } else setStep((s) => s + 1);
+  }
   return (
-    <div className="page">
-      <div className="page-head">
-        <div>
-          <h1>New assessment</h1>
-          <p className="muted">Pre-filled with a sample application. In the full product the officer fills this at the borrower’s home or group meeting.</p>
+    <div className="page guided">
+      <p className="eyebrow">A more human start</p>
+      <h1>See the whole household.</h1>
+      <p className="lede">
+        A guided demonstration, one part of the story at a time.
+      </p>
+      <p className="notice">
+        Use fictional information only. Edits are temporary and do not change
+        the predefined sample assessment.
+      </p>
+      <ol className="progress-steps">
+        {titles.map((t, i) => (
+          <li
+            key={t}
+            className={i === step ? "current" : i < step ? "done" : ""}
+            aria-current={i === step ? "step" : undefined}
+          >
+            <span>{i < step ? <Icon name="check" size={15} /> : i + 1}</span>
+            {t}
+          </li>
+        ))}
+      </ol>
+      <form className="guided-panel" onSubmit={next}>
+        <div className="form-heading">
+          <p className="eyebrow">Step {step + 1} of 5</p>
+          <h2>{titles[step]}</h2>
+          <p className="muted">
+            {
+              [
+                "Start with the people behind the application.",
+                "Protect essential needs before considering more debt.",
+                "Only known obligations can be displayed. Undeclared debts may remain unknown.",
+                "Illustrate the request. Terms require institutional checks.",
+                "Review temporary demonstration entries; the result always uses Rahima’s fixed fixture.",
+              ][step]
+            }
+          </p>
         </div>
-      </div>
-
-      <div className="grid2">
-        <Section title="1. Borrower and request">
-          <div className="form">
-            <label>Borrower<input defaultValue={`${b.name} (${b.id})`} /></label>
-            <label>Village<input defaultValue={b.village} /></label>
-            <div className="form-row">
-              <label>Requested amount<input defaultValue={tk(b.requested)} /></label>
-              <label>Tenure<input defaultValue={`${b.requestedTenure} months`} /></label>
-            </div>
-            <label>Stated purpose
-              <select defaultValue="repay">
-                <option value="repay">{b.purpose}</option>
-                <option>Livestock / poultry</option>
-                <option>Small business stock</option>
-                <option>Agriculture inputs</option>
-                <option>Health emergency</option>
-              </select>
-            </label>
-            <label className="check"><input type="checkbox" defaultChecked /> Borrower consent recorded for MF-CIB check and MFS statement</label>
-          </div>
-        </Section>
-
-        <Section title="2. Household cash flow" sub="Irregular income is captured as a range, not a single number.">
-          <div className="form">
-            <div className="form-row three">
-              <label>Lean month<input defaultValue={tk(b.income.low)} /></label>
-              <label>Average month<input defaultValue={tk(b.income.avg)} /></label>
-              <label>Good month<input defaultValue={tk(b.income.high)} /></label>
-            </div>
-            <div className="muted small">Income sources: {b.income.sources.join('; ')}</div>
-            <div className="exp-list">
-              {b.expenses.map((e) => (
-                <label key={e.k}>{e.k}<input defaultValue={tk(e.v)} /></label>
-              ))}
-            </div>
-            <div className="total-line">Essential expenses <b>{tk(sum(b.expenses.map((e) => e.v)))}</b> / month</div>
-          </div>
-        </Section>
-      </div>
-
-      <Section title="3. Existing loans" sub="Combined from the branch ledger, MF-CIB, consented MFS statement and borrower declaration.">
-        <table className="table">
-          <thead>
-            <tr><th>Lender</th><th>Type</th><th className="num">Outstanding</th><th className="num">Monthly</th><th>Source</th></tr>
-          </thead>
-          <tbody>
-            {b.loans.map((l) => (
-              <tr key={l.lender}>
-                <td className="strong">{l.lender}</td>
-                <td>{l.type}</td>
-                <td className="num">{tk(l.outstanding)}</td>
-                <td className="num">{tk(l.monthly)}</td>
-                <td>
-                  <span className={`src ${l.verified ? 'ok' : 'unv'}`}>{l.verified ? '✓ ' : '⚠ '}{l.source}</span>
-                </td>
-              </tr>
+        {assessmentFields[step]?.length > 0 && (
+          <div className="form-grid">
+            {assessmentFields[step].map(([key, label, , hint]) => (
+              <Field
+                key={key}
+                label={label}
+                hint={hint}
+                value={values[key]}
+                required
+                onChange={(e) =>
+                  setValues({ ...values, [key]: e.target.value })
+                }
+              />
             ))}
-          </tbody>
-        </table>
-      </Section>
-
-      <div className="run-bar">
-        {running ? (
-          <div className="steps">
-            {STEPS.map((s, i) => (
-              <div key={s} className={`step ${i < step ? 'done' : i === step ? 'now' : ''}`}>
-                <span className="dot" /> {s}
+          </div>
+        )}
+        {step === 2 && (
+          <>
+            <Toggle
+              label="Mock loan data sources"
+              value={source}
+              options={[
+                "Manual entry",
+                "CSV Import — Mock",
+                "Fetch from MF-CIB — Mock",
+              ].map((x) => ({ label: x, value: x }))}
+              onChange={(v) => {
+                setSource(v);
+                setLoaded(false);
+              }}
+            />
+            {source !== "Manual entry" && (
+              <div className="notice">
+                <p>
+                  {source === "CSV Import — Mock"
+                    ? "No file is uploaded or processed."
+                    : "No institutional connection is made."}{" "}
+                  This action loads only the same fictional loan fixture.
+                </p>
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => setLoaded(true)}
+                >
+                  Load predefined records
+                </button>
               </div>
+            )}
+            {(source === "Manual entry" || loaded) && (
+              <>
+                <p className="fine" role="status">
+                  {loaded
+                    ? "Mock records loaded."
+                    : "Editable visual loan records; no information is stored."}
+                </p>
+                <div className="loan-records">
+                  {loanDrafts.map((l, i) => (
+                    <details key={l.name} open={i === 0}>
+                      <summary>
+                        {l.name}
+                        <span>{l.status}</span>
+                      </summary>
+                      <div className="form-grid">
+                        {loanFields.map(([key, label]) => (
+                          <label className="field" key={label}>
+                            {label}
+                            <input
+                              value={l[key]}
+                              onChange={(e) =>
+                                setLoanDrafts((drafts) =>
+                                  drafts.map((draft, j) =>
+                                    j === i
+                                      ? { ...draft, [key]: e.target.value }
+                                      : draft,
+                                  ),
+                                )
+                              }
+                              aria-label={`${l.name} ${label}`}
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </details>
+                  ))}
+                </div>
+                <p className="fine">
+                  Bank loans can be represented too. No bank loan is included in
+                  this fictional household.
+                </p>
+                <details>
+                  <summary>
+                    Bank loan presentation · excluded from fixed scenario
+                  </summary>
+                  <div className="form-grid">
+                    {loanFields.map(([key, label]) => (
+                      <Field
+                        key={key}
+                        label={label}
+                        aria-label={`Bank ${label}`}
+                        value={bankDraft[key]}
+                        onChange={(e) =>
+                          setBankDraft({ ...bankDraft, [key]: e.target.value })
+                        }
+                      />
+                    ))}
+                  </div>
+                  <p className="fine">
+                    Presentation only; this extra record is excluded from the
+                    fixed result.
+                  </p>
+                </details>
+              </>
+            )}
+          </>
+        )}
+        {step === 4 && (
+          <>
+            <dl className="summary-list review-grid">
+              {assessmentFields.flat().map(([key, label]) => (
+                <div key={key}>
+                  <dt>{label}</dt>
+                  <dd>{values[key]}</dd>
+                </div>
+              ))}
+            </dl>
+            <details>
+              <summary>Review temporary loan entries</summary>
+              {loanDrafts.map((l) => (
+                <dl className="summary-list" key={l.name}>
+                  <div>
+                    <dt>
+                      {l.name} · {l.type}
+                    </dt>
+                    <dd>{l.status}</dd>
+                  </div>
+                  <div>
+                    <dt>Outstanding / instalment</dt>
+                    <dd>
+                      {l.balance} / {l.monthly} Tk · {l.frequency}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Purpose</dt>
+                    <dd>{l.purpose}</dd>
+                  </div>
+                </dl>
+              ))}
+              {(bankDraft.balance || bankDraft.monthly) && (
+                <p>
+                  Bank draft (excluded): {bankDraft.balance || "Unknown"}{" "}
+                  outstanding / {bankDraft.monthly || "Unknown"} instalment ·{" "}
+                  {bankDraft.status}.
+                </p>
+              )}
+            </details>
+            <p className="notice">
+              Known fixture obligations: 4 lenders · Tk 9,000/month. Verify the
+              self-reported and unverified loans before deciding. Loan-field
+              edits do not affect the fixture.
+            </p>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+              />
+              I acknowledge this is a sample consent presentation. No actual
+              borrower data or consent is collected.
+            </label>
+          </>
+        )}
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+        {running ? (
+          <div className="simulation" role="status">
+            <p className="eyebrow">SIMULATED SEQUENCE — NO ANALYSIS RUNNING</p>
+            {demoSteps.map((s, i) => (
+              <p key={s} className={i <= sequence ? "complete" : ""}>
+                {i < sequence ? "✓" : i === sequence ? "○" : "·"} {s}
+              </p>
             ))}
           </div>
         ) : (
-          <>
-            <div className="muted small">The result is a recommendation. The loan officer makes the final decision.</div>
-            <button className="btn primary big" onClick={() => setRunning(true)}>Run assessment</button>
-          </>
+          <div className="form-actions">
+            <button
+              type="button"
+              className="button secondary"
+              disabled={step === 0}
+              onClick={() => setStep((s) => s - 1)}
+            >
+              Back
+            </button>
+            <span className="fine">Temporary demonstration only</span>
+            <button className="button primary" type="submit">
+              {step === 4 ? "View Sample Assessment" : "Continue"}
+            </button>
+          </div>
         )}
-      </div>
+      </form>
     </div>
-  )
+  );
 }

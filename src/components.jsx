@@ -1,136 +1,298 @@
-import { useEffect, useState } from 'react'
-import { CLASSES, TYPE_COLOR, tk, pct } from './data.js'
-
-export function ClassBadge({ cls }) {
-  const c = CLASSES[cls]
-  return <span className={`badge ${c.tone}`}>{c.short}</span>
-}
-
-export function Stat({ label, value, tone, hint }) {
+import { useEffect, useRef, useId } from "react";
+import { tk } from "./data.js";
+export function Icon({ name = "line", size = 22 }) {
+  const paths = {
+    line: (
+      <>
+        <path d="M3 17h18M4 14l5-6 5 4 6-8" />
+        <path d="M17 4h3v3" />
+      </>
+    ),
+    grid: (
+      <>
+        <rect x="3" y="3" width="7" height="7" rx="1" />
+        <rect x="14" y="3" width="7" height="7" rx="1" />
+        <rect x="3" y="14" width="7" height="7" rx="1" />
+        <rect x="14" y="14" width="7" height="7" rx="1" />
+      </>
+    ),
+    files: (
+      <>
+        <rect x="5" y="3" width="14" height="18" rx="2" />
+        <path d="M9 8h6M9 12h6M9 16h4" />
+      </>
+    ),
+    plus: <path d="M12 5v14M5 12h14" />,
+    info: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v6M12 7v1" />
+      </>
+    ),
+    home: (
+      <>
+        <path d="m3 10 9-7 9 7v11H3zM9 21v-8h6v8" />
+      </>
+    ),
+    heart: (
+      <path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z" />
+    ),
+    check: <path d="m5 12 4 4L19 6" />,
+    search: (
+      <>
+        <circle cx="10" cy="10" r="6" />
+        <path d="m15 15 5 5" />
+      </>
+    ),
+    water: (
+      <>
+        <path d="M3 15q3-4 6 0t6 0 6 0M3 20q3-4 6 0t6 0 6 0M12 3v6m-3-3 3 3 3-3" />
+      </>
+    ),
+    close: <path d="m6 6 12 12M6 18 18 6" />,
+    calendar: (
+      <>
+        <rect x="3" y="5" width="18" height="16" rx="2" />
+        <path d="M7 3v5M17 3v5M3 11h18M7 15h2M13 15h2" />
+      </>
+    ),
+    shield: (
+      <>
+        <path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6z" />
+        <path d="m8 12 3 3 5-6" />
+      </>
+    ),
+  };
   return (
-    <div className="stat">
-      <div className="stat-label">{label}</div>
-      <div className={`stat-val ${tone || ''}`}>{value}</div>
-      {hint && <div className="stat-hint">{hint}</div>}
-    </div>
-  )
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {paths[name] || paths.line}
+    </svg>
+  );
 }
-
-export function Section({ title, sub, right, children, className = '' }) {
+export function Badge({ category }) {
   return (
-    <section className={`section ${className}`}>
-      {(title || right) && (
-        <header className="section-head">
-          <div>
-            {title && <h2>{title}</h2>}
-            {sub && <p className="muted">{sub}</p>}
-          </div>
-          {right}
-        </header>
-      )}
+    <span
+      className={`badge ${category === "Productive" ? "good" : category === "Stretched" ? "warn" : category === "Distress-driven" ? "bad" : "neutral"}`}
+    >
+      {category}
+    </span>
+  );
+}
+export function Section({ eyebrow, title, sub, children, className = "", id }) {
+  return (
+    <section id={id} className={`story-section ${className}`}>
+      <header className="section-heading">
+        <div>
+          {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+          <h2>{title}</h2>
+          {sub && <p className="muted">{sub}</p>}
+        </div>
+      </header>
       {children}
     </section>
-  )
+  );
 }
-
-function useGrow() {
-  const [on, setOn] = useState(false)
-  useEffect(() => {
-    const t = requestAnimationFrame(() => setOn(true))
-    return () => cancelAnimationFrame(t)
-  }, [])
-  return on
-}
-
-/*
- * The Rekha: stacked monthly instalments for one household against its safe limit.
- * rows: [{ label, newInst }]; loans: existing loans; limit: Tk/month.
- */
-export function Rekha({ loans, rows, limit, scaleMax }) {
-  const grown = useGrow()
-  const existing = loans.reduce((a, l) => a + l.monthly, 0)
-  const max = scaleMax || Math.max(limit, ...rows.map((r) => existing + r.newInst)) * 1.12
-  const x = (v) => `${(v / max) * 100}%`
-
+export function Toggle({ options, value, onChange, label }) {
   return (
-    <div className="rekha">
-      <div className="rekha-plot">
-        <div className={`rekha-line ${limit / max > 0.72 ? 'flip' : ''}`} style={{ left: x(limit) }}>
-          <span className="rekha-tag">
-            Safe limit <b>{tk(limit)}</b>/month
+    <div className="toggle" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={String(o.value)}
+          type="button"
+          className={value === o.value ? "selected" : ""}
+          aria-pressed={value === o.value}
+          onClick={() => onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+export function SafeLine({
+  scenario,
+  compact = false,
+  existing = 9000,
+  capacity = 11000,
+}) {
+  const chartId = useId().replaceAll(":", "");
+  const obligations = scenario.existing ?? existing;
+  const x = (n) => (n / 14000) * 1000;
+  return (
+    <div
+      className={`safe-line ${compact ? "compact" : ""}`}
+      role="img"
+      aria-label={`Existing monthly instalments ${tk(obligations)}. New principal within capacity ${tk(scenario.within)}. Exceeding capacity ${tk(scenario.over)}. Total capacity ${tk(capacity)}.`}
+    >
+      {!compact && (
+        <div className="safe-caption">
+          <span>Total monthly instalments</span>
+          <strong>
+            {tk(scenario.total)} <small>/ month</small>
+          </strong>
+        </div>
+      )}
+      <div className="safe-plot">
+        {!compact && (
+          <div
+            className="safe-marker-label"
+            style={{ left: `${(capacity / 14000) * 100}%` }}
+          >
+            <b>Safe Line · {tk(capacity)}</b>
+            <small>Total instalment capacity</small>
+          </div>
+        )}
+        <svg
+          className="safe-chart"
+          viewBox="0 65 1000 75"
+          aria-hidden="true"
+          preserveAspectRatio="none"
+        >
+          <defs>
+            <pattern
+              id={chartId}
+              width="9"
+              height="9"
+              patternUnits="userSpaceOnUse"
+              patternTransform="rotate(40)"
+            >
+              <rect width="9" height="9" className="chart-over" />
+              <line
+                x1="0"
+                x2="0"
+                y1="0"
+                y2="9"
+                stroke="#ffffff"
+                strokeOpacity=".28"
+                strokeWidth="2"
+              />
+            </pattern>
+          </defs>
+          <rect x="0" y="90" width="1000" height="28" className="chart-track" />
+          <rect
+            x="0"
+            y="90"
+            width={x(obligations)}
+            height="28"
+            className="chart-existing"
+          />
+          <rect
+            x={x(obligations)}
+            y="90"
+            width={x(scenario.within)}
+            height="28"
+            className="chart-within"
+          />
+          <rect
+            x={x(obligations + scenario.within)}
+            y="90"
+            width={x(scenario.over)}
+            height="28"
+            fill={`url(#${chartId})`}
+          />
+          <line
+            x1={x(capacity)}
+            x2={x(capacity)}
+            y1="76"
+            y2="133"
+            className="chart-marker"
+          />
+        </svg>
+      </div>
+      {!compact && (
+        <div className="axis">
+          <span>Tk 0</span>
+          <span>Tk 7,000</span>
+          <span>Tk 14,000</span>
+        </div>
+      )}
+      {!compact && (
+        <div className="legend">
+          <span>
+            <i className="existing-segment" />
+            {scenario.id === "restructure"
+              ? "Revised existing"
+              : "Existing"} · {tk(obligations)}
+          </span>
+          <span>
+            <i className="within-segment" />
+            New within capacity · {tk(scenario.within)}
+          </span>
+          <span>
+            <i className="over-segment" />
+            Exceeding · {tk(scenario.over)}
           </span>
         </div>
-        {rows.map((r) => {
-          const total = existing + r.newInst
-          const over = total - limit
-          return (
-            <div className="rekha-row" key={r.label}>
-              <div className="rekha-label">
-                <span>{r.label}</span>
-                <span className={over > 0 ? 'over' : 'under'}>
-                  {over > 0 ? `${tk(over)} over the line` : over === 0 ? 'Right at the line' : `${tk(-over)} below the line`}
-                </span>
-              </div>
-              <div className="rekha-track">
-                {loans.map((l) => (
-                  <div
-                    key={l.lender}
-                    className="rk-seg"
-                    title={`${l.lender}: ${tk(l.monthly)}`}
-                    style={{ width: grown ? x(l.monthly) : 0, background: TYPE_COLOR[l.type] }}
-                  />
-                ))}
-                <div
-                  className={`rk-seg rk-new ${over > 0 ? 'is-over' : ''}`}
-                  title={`New instalment: ${tk(r.newInst)}`}
-                  style={{ width: grown ? x(r.newInst) : 0 }}
-                />
-                <span className="rk-total" style={{ left: grown ? x(total) : 0 }}>{tk(total)}</span>
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      <div className="rekha-key">
-        <span><i style={{ background: 'var(--indigo-2)' }} />MFI loans</span>
-        <span><i style={{ background: 'var(--jute)' }} />Moneylender</span>
-        <span><i style={{ background: 'var(--digital)' }} />Digital loan</span>
-        <span><i style={{ background: 'var(--river-2)' }} />New loan, within limit</span>
-        <span><i className="key-new" />New loan, past limit</span>
-      </div>
+      )}
     </div>
-  )
+  );
 }
-
-/* Compact version for the applications list. */
-export function MiniRekha({ existing, newInst, limit }) {
-  const total = existing + newInst
-  const max = Math.max(limit, total) * 1.15
-  const x = (v) => `${(v / max) * 100}%`
+export function Modal({ title, children, close, drawer = false }) {
+  const ref = useRef(null),
+    titleId = useId();
+  useEffect(() => {
+    const prev = document.activeElement;
+    ref.current?.showModal();
+    return () => prev?.focus();
+  }, []);
   return (
-    <div className="mini">
-      <div className="mini-track">
-        <div className="mini-old" style={{ width: x(existing) }} />
-        <div className={`mini-new ${total > limit ? 'is-over' : ''}`} style={{ width: x(newInst) }} />
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      className={drawer ? "drawer" : "modal"}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div className="modal-top">
+        <p className="eyebrow">Demonstration · Sample data</p>
+        <button
+          className="icon-button"
+          aria-label="Close dialog"
+          onClick={close}
+        >
+          <Icon name="close" />
+        </button>
       </div>
-      <div className="mini-line" style={{ left: x(limit) }} />
-    </div>
-  )
+      <h2 id={titleId}>{title}</h2>
+      {children}
+    </dialog>
+  );
 }
-
-export function RiskDial({ prob, tone }) {
-  const r = 46
-  const c = 2 * Math.PI * r
-  const grown = useGrow()
+export function PrototypeNotice() {
   return (
-    <svg className={`dial ${tone}`} width="120" height="120" viewBox="0 0 120 120" role="img" aria-label={`Debt-spiral risk ${pct(prob)}`}>
-      <circle cx="60" cy="60" r={r} className="dial-bg" />
-      <circle
-        cx="60" cy="60" r={r} className="dial-fg"
-        strokeDasharray={c} strokeDashoffset={grown ? c * (1 - prob) : c}
-        transform="rotate(-90 60 60)"
+    <div className="prototype">
+      <Icon name="shield" size={14} />
+      <span>Prototype — Sample Data</span>
+      <span className="prototype-detail">
+        No live AI, integrations or lending decisions
+      </span>
+    </div>
+  );
+}
+export function Field({ label, value, onChange, hint, ...rest }) {
+  const hintId = useId();
+  return (
+    <label className="field">
+      <span>{label}</span>
+      <input
+        value={value}
+        onChange={onChange}
+        aria-describedby={hint ? hintId : undefined}
+        {...rest}
       />
-      <text x="60" y="66" textAnchor="middle" className="dial-num">{pct(prob)}</text>
-    </svg>
-  )
+      {hint && <small id={hintId}>{hint}</small>}
+    </label>
+  );
 }

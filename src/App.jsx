@@ -1,53 +1,295 @@
-import { NavLink, Route, Routes, Navigate } from 'react-router-dom'
-import Dashboard from './pages/Dashboard.jsx'
-import NewAssessment from './pages/NewAssessment.jsx'
-import Result from './pages/Result.jsx'
-import HowItWorks from './pages/HowItWorks.jsx'
-import { branch } from './data.js'
-
-function Logo() {
+import { useEffect, useState } from "react";
+import {
+  Link,
+  NavLink,
+  Route,
+  Routes,
+  Navigate,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import Dashboard from "./pages/Dashboard.jsx";
+import NewAssessment from "./pages/NewAssessment.jsx";
+import Result from "./pages/Result.jsx";
+import HowItWorks from "./pages/HowItWorks.jsx";
+import Borrower from "./pages/Borrower.jsx";
+import { Icon, PrototypeNotice } from "./components.jsx";
+import {
+  PrincipleTicker,
+  RiverScene,
+  Stitch,
+  useScrollReveal,
+  useScrolledFlag,
+} from "./immersive.jsx";
+export function Logo() {
   return (
-    <div className="logo">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-        <rect width="34" height="34" rx="9" fill="#F7F8FA" />
-        <path d="M5 23 C11 23 12 12 17 12 S23 19 29 9" stroke="#1E2A78" strokeWidth="2.6" fill="none" strokeLinecap="round" />
-        <path d="M4 20 H30" stroke="#C8312B" strokeWidth="2" strokeDasharray="3 2.5" strokeLinecap="round" />
-      </svg>
-      <div>
-        <div className="logo-name">RinRekha</div>
-        <div className="logo-bn" lang="bn">ঋণরেখা</div>
-      </div>
-    </div>
-  )
+    <Link className="logo" to="/" aria-label="RinRekha home">
+      <span className="logo-mark">
+        <Icon size={28} />
+      </span>
+      <span>
+        RinRekha
+        <span className="logo-bn" lang="bn">
+          ঋণরেখা
+        </span>
+      </span>
+    </Link>
+  );
 }
-
-export default function App() {
+function Entry() {
   return (
-    <div className="shell">
-      <aside className="side">
-        <Logo />
-        <nav>
-          <NavLink to="/" end>Applications</NavLink>
-          <NavLink to="/assess">New assessment</NavLink>
-          <NavLink to="/how">How it works</NavLink>
-        </nav>
-        <div className="side-foot">
-          <div className="who">{branch.officer}</div>
-          <div className="where">Loan officer, {branch.name}</div>
+    <>
+    <div className="entry">
+      <div className="entry-glow" aria-hidden="true" />
+      <section className="entry-intro">
+        <p className="eyebrow">Responsible finance, rooted in real life</p>
+        <h1>
+          Responsible lending,
+          <br />
+          <em>before the loan.</em>
+        </h1>
+        <p className="entry-lede">
+          A repayment record tells you what was paid.
+          <br className="desktop-break" /> A household’s story tells you what it
+          cost.
+        </p>
+        <div className="entry-officer">
+          <span className="entry-role">For loan officers</span>
+          <h2>
+            Understand the household.{" "}
+            <br />
+            Make a considered decision.
+          </h2>
+          <p>
+            Review known obligations, protect essential needs and explore loan
+            terms with a clearer view of the whole household.
+          </p>
+          <Link to="/workspace" className="button primary">
+            Open Officer Workspace
+          </Link>
+          <small>Fictional applications. Human judgement.</small>
+        </div>
+        <p className="entry-team">
+          RinRekha <span>·</span> ঋণরেখা <span>·</span> Team AZOIC
+        </p>
+      </section>
+      <aside className="entry-aside">
+        <div className="entry-budget">
+          <div className="entry-budget-head">
+            <span>A household, before a loan</span>
+            <span>Sample story</span>
+          </div>
+          <p className="entry-person">Rahima’s month</p>
+          <div className="entry-income">
+            <span>Income coming in</span>
+            <strong>Tk 25,000</strong>
+          </div>
+          <div
+            className="entry-allocation"
+            role="img"
+            aria-label="Income allocation: essentials 48%, existing instalments 36%, emergency buffer 8%, remaining capacity 8%"
+          >
+            <span />
+            <span />
+            <span />
+            <span />
+          </div>
+          <div className="entry-budget-row">
+            <span>Essential household needs</span>
+            <b>Tk 12,000</b>
+          </div>
+          <div className="entry-budget-row">
+            <span>Existing instalments</span>
+            <b>Tk 9,000</b>
+          </div>
+          <div className="entry-budget-row">
+            <span>Emergency buffer</span>
+            <b>Tk 2,000</b>
+          </div>
+          <div className="entry-remainder">
+            <span>Room for an additional instalment</span>
+            <strong>Tk 2,000</strong>
+            <p>A smaller number. A much bigger responsibility.</p>
+          </div>
+          <Link to="/result/RB-2041" className="text-link">
+            Explore this fictional household
+          </Link>
+        </div>
+        <div className="entry-borrower">
+          <p className="eyebrow" lang="bn">
+            আপনার পরিবারের প্রয়োজন আগে
+          </p>
+          <h2 lang="bn">ঋণের আগে, একটু বুঝে নিই।</h2>
+          <p>
+            Apply for a loan, understand repayment capacity and request
+            financial assistance.
+          </p>
+          <Link className="button secondary" to="/borrower">
+            Open Borrower Portal <span lang="bn">· বাংলা</span>
+          </Link>
         </div>
       </aside>
-      <main className="main">
-        <div className="proto-banner">
-          Round 1 prototype with sample data. No AI model, database or live data runs here.
+    </div>
+      <section className="scene-band" aria-labelledby="scene-title">
+        <RiverScene />
+        <div className="scene-caption">
+          <p className="eyebrow">Kazipur, on the banks of the Jamuna</p>
+          <h2 id="scene-title">
+            Every household has a line
+            <br />
+            <em>it should never be pushed beyond.</em>
+          </h2>
+          <p>
+            Rivers rise. Harvests change. Instalments stay. RinRekha draws the
+            Safe Line before the loan, so the next season does not wash a
+            family under.
+          </p>
         </div>
+      </section>
+      <PrincipleTicker />
+      <section className="entry-pillars" aria-label="What RinRekha looks at">
+        {[
+          ["01", "The whole month", "Income, essentials, every known instalment and a buffer, before any new borrowing."],
+          ["02", "Beneath the record", "On-time repayment can hide a household borrowing from one lender to pay another."],
+          ["03", "When the river rises", "Hypothetical flood and income stress tests, never an automatic rejection."],
+          ["04", "A person decides", "Plain-language evidence for an officer who records and explains the final call."],
+        ].map(([n, title, body]) => (
+          <article key={n}>
+            <span className="pillar-number">{n}</span>
+            <Stitch />
+            <h3>{title}</h3>
+            <p>{body}</p>
+          </article>
+        ))}
+      </section>
+      <p className="entry-disclaimer">
+        Prototype — Sample Data. Portal selection is a demonstration, with no
+        authentication or access control.
+      </p>
+    </>
+  );
+}
+export default function App() {
+  const location = useLocation(),
+    nav = useNavigate();
+  const borrower = location.pathname.startsWith("/borrower"),
+    entry = location.pathname === "/";
+  const [language, setLanguage] = useState("bn"),
+    [hardship, setHardship] = useState(false);
+  const scrolled = useScrolledFlag();
+  useScrollReveal(location.pathname);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+    document.title = `RinRekha · ${borrower ? "Borrower Portal" : entry ? "Responsible lending" : "Officer Workspace"}`;
+    document.documentElement.lang = borrower ? language : "en";
+  }, [location.pathname, borrower, entry, language]);
+  return (
+    <div
+      className={`app ${borrower ? "borrower-app" : ""} ${entry ? "entry-app" : ""}`}
+    >
+      <a
+        className="skip-link"
+        href={location.pathname + "#main"}
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main")?.focus();
+          document.getElementById("main")?.scrollIntoView();
+        }}
+      >
+        Skip to content
+      </a>
+      <PrototypeNotice />
+      <header className={`topbar ${scrolled ? "scrolled" : ""}`}>
+        <Logo />
+        {!entry && !borrower && (
+          <nav className="glass-nav" aria-label="Officer navigation">
+            {[
+              ["/workspace", "Workspace"],
+              ["/applications", "Applications"],
+              ["/assess", "New Assessment"],
+              ["/how", "How It Works"],
+            ].map(([url, label]) => (
+              <NavLink key={url} to={url}>
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
+        <div className="header-actions">
+          {borrower && (
+            <button
+              className="language-button"
+              onClick={() => setLanguage(language === "bn" ? "en" : "bn")}
+              lang={language === "bn" ? "en" : "bn"}
+            >
+              {language === "bn" ? "English" : "বাংলা"}
+            </button>
+          )}
+          <label className="role-switch">
+            <span>Demo role</span>
+            <select
+              aria-label="Demonstration role, no access control"
+              value={entry ? "entry" : borrower ? "borrower" : "officer"}
+              onChange={(e) =>
+                nav(
+                  e.target.value === "officer"
+                    ? "/workspace"
+                    : e.target.value === "borrower"
+                      ? "/borrower"
+                      : "/",
+                )
+              }
+            >
+              <option value="entry">Choose a portal</option>
+              <option value="officer">Officer Workspace</option>
+              <option value="borrower">Borrower Portal</option>
+            </select>
+          </label>
+          {!entry && !borrower && (
+            <span
+              className="officer-avatar"
+              title="Sample officer: Md. Rafiqul Islam"
+            >
+              RI
+            </span>
+          )}
+        </div>
+      </header>
+      <main id="main" tabIndex="-1">
         <Routes>
-          <Route path="/" element={<Dashboard />} />
+          <Route path="/" element={<Entry />} />
+          <Route
+            path="/workspace"
+            element={<Dashboard hardship={hardship} />}
+          />
+          <Route
+            path="/applications"
+            element={<Dashboard listOnly hardship={hardship} />}
+          />
           <Route path="/assess" element={<NewAssessment />} />
           <Route path="/result/:id" element={<Result />} />
           <Route path="/how" element={<HowItWorks />} />
-          <Route path="*" element={<Navigate to="/" />} />
+          <Route
+            path="/borrower/*"
+            element={
+              <Borrower
+                language={language}
+                onHardship={() => setHardship(true)}
+              />
+            }
+          />
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      <footer className="footer">
+        <span>
+          RinRekha{" "}
+          <span className="muted">/ Responsible lending, before the loan.</span>
+        </span>
+        <span>
+          Human-centred finance. <b>Team AZOIC</b>
+        </span>
+      </footer>
     </div>
-  )
+  );
 }
