@@ -39,97 +39,96 @@ export function Logo() {
 function Entry() {
   return (
     <>
-    <div className="entry">
-      <div className="entry-glow" aria-hidden="true" />
-      <section className="entry-intro">
-        <p className="eyebrow">Responsible finance, rooted in real life</p>
-        <h1>
-          Responsible lending,
-          <br />
-          <em>before the loan.</em>
-        </h1>
-        <p className="entry-lede">
-          A repayment record tells you what was paid.
-          <br className="desktop-break" /> A household’s story tells you what it
-          cost.
-        </p>
-        <div className="entry-officer">
-          <span className="entry-role">For loan officers</span>
-          <h2>
-            Understand the household.{" "}
+      <div className="entry">
+        <div className="entry-glow" aria-hidden="true" />
+        <section className="entry-intro">
+          <p className="eyebrow">Responsible finance, rooted in real life</p>
+          <h1>
+            Responsible lending,
             <br />
-            Make a considered decision.
-          </h2>
-          <p>
-            Review known obligations, protect essential needs and explore loan
-            terms with a clearer view of the whole household.
+            <em>before the loan.</em>
+          </h1>
+          <p className="entry-lede">
+            A repayment record tells you what was paid.
+            <br className="desktop-break" /> A household’s story tells you what
+            it cost.
           </p>
-          <Link to="/workspace" className="button primary">
-            Open Officer Workspace
-          </Link>
-          <small>Fictional applications. Human judgement.</small>
-        </div>
-        <p className="entry-team">
-          RinRekha <span>·</span> ঋণরেখা <span>·</span> Team AZOIC
-        </p>
-      </section>
-      <aside className="entry-aside">
-        <div className="entry-budget">
-          <div className="entry-budget-head">
-            <span>A household, before a loan</span>
-            <span>Sample story</span>
+          <div className="entry-officer">
+            <span className="entry-role">For loan officers</span>
+            <h2>
+              Understand the household. <br />
+              Make a considered decision.
+            </h2>
+            <p>
+              Review known obligations, protect essential needs and explore loan
+              terms with a clearer view of the whole household.
+            </p>
+            <Link to="/workspace" className="button primary">
+              Open Officer Workspace
+            </Link>
+            <small>Fictional applications. Human judgement.</small>
           </div>
-          <p className="entry-person">Rahima’s month</p>
-          <div className="entry-income">
-            <span>Income coming in</span>
-            <strong>Tk 25,000</strong>
-          </div>
-          <div
-            className="entry-allocation"
-            role="img"
-            aria-label="Income allocation: essentials 48%, existing instalments 36%, emergency buffer 8%, remaining capacity 8%"
-          >
-            <span />
-            <span />
-            <span />
-            <span />
-          </div>
-          <div className="entry-budget-row">
-            <span>Essential household needs</span>
-            <b>Tk 12,000</b>
-          </div>
-          <div className="entry-budget-row">
-            <span>Existing instalments</span>
-            <b>Tk 9,000</b>
-          </div>
-          <div className="entry-budget-row">
-            <span>Emergency buffer</span>
-            <b>Tk 2,000</b>
-          </div>
-          <div className="entry-remainder">
-            <span>Room for an additional instalment</span>
-            <strong>Tk 2,000</strong>
-            <p>A smaller number. A much bigger responsibility.</p>
-          </div>
-          <Link to="/result/RB-2041" className="text-link">
-            Explore this fictional household
-          </Link>
-        </div>
-        <div className="entry-borrower">
-          <p className="eyebrow" lang="bn">
-            আপনার পরিবারের প্রয়োজন আগে
+          <p className="entry-team">
+            RinRekha <span>·</span> ঋণরেখা <span>·</span> Team AZOIC
           </p>
-          <h2 lang="bn">ঋণের আগে, একটু বুঝে নিই।</h2>
-          <p>
-            Apply for a loan, understand repayment capacity and request
-            financial assistance.
-          </p>
-          <Link className="button secondary" to="/borrower">
-            Open Borrower Portal <span lang="bn">· বাংলা</span>
-          </Link>
-        </div>
-      </aside>
-    </div>
+        </section>
+        <aside className="entry-aside">
+          <div className="entry-budget">
+            <div className="entry-budget-head">
+              <span>A household, before a loan</span>
+              <span>Sample story</span>
+            </div>
+            <p className="entry-person">Rahima’s month</p>
+            <div className="entry-income">
+              <span>Income coming in</span>
+              <strong>Tk 25,000</strong>
+            </div>
+            <div
+              className="entry-allocation"
+              role="img"
+              aria-label="Income allocation: essentials 48%, existing instalments 36%, emergency buffer 8%, remaining capacity 8%"
+            >
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
+            <div className="entry-budget-row">
+              <span>Essential household needs</span>
+              <b>Tk 12,000</b>
+            </div>
+            <div className="entry-budget-row">
+              <span>Existing instalments</span>
+              <b>Tk 9,000</b>
+            </div>
+            <div className="entry-budget-row">
+              <span>Emergency buffer</span>
+              <b>Tk 2,000</b>
+            </div>
+            <div className="entry-remainder">
+              <span>Room for an additional instalment</span>
+              <strong>Tk 2,000</strong>
+              <p>A smaller number. A much bigger responsibility.</p>
+            </div>
+            <Link to="/result/RB-2041" className="text-link">
+              Explore this fictional household
+            </Link>
+          </div>
+          <div className="entry-borrower">
+            <p className="eyebrow" lang="bn">
+              আপনার পরিবারের প্রয়োজন আগে
+            </p>
+            <h2 lang="bn">ঋণের আগে, একটু বুঝে নিই।</h2>
+            <p>
+              Apply for a loan, understand repayment capacity and request
+              financial assistance.
+            </p>
+            <Link className="button secondary" to="/borrower">
+              Open Borrower Portal <span lang="bn">· বাংলা</span>
+            </Link>
+          </div>
+        </aside>
+      </div>
       <section className="scene-band" aria-labelledby="scene-title">
         <RiverScene />
         <div className="scene-caption">
@@ -141,18 +140,34 @@ function Entry() {
           </h2>
           <p>
             Rivers rise. Harvests change. Instalments stay. RinRekha draws the
-            Safe Line before the loan, so the next season does not wash a
-            family under.
+            Safe Line before the loan, so the next season does not wash a family
+            under.
           </p>
         </div>
       </section>
       <PrincipleTicker />
       <section className="entry-pillars" aria-label="What RinRekha looks at">
         {[
-          ["01", "The whole month", "Income, essentials, every known instalment and a buffer, before any new borrowing."],
-          ["02", "Beneath the record", "On-time repayment can hide a household borrowing from one lender to pay another."],
-          ["03", "When the river rises", "Hypothetical flood and income stress tests, never an automatic rejection."],
-          ["04", "A person decides", "Plain-language evidence for an officer who records and explains the final call."],
+          [
+            "01",
+            "The whole month",
+            "Income, essentials, every known instalment and a buffer, before any new borrowing.",
+          ],
+          [
+            "02",
+            "Beneath the record",
+            "On-time repayment can hide a household borrowing from one lender to pay another.",
+          ],
+          [
+            "03",
+            "When the river rises",
+            "Hypothetical flood and income stress tests, never an automatic rejection.",
+          ],
+          [
+            "04",
+            "A person decides",
+            "Plain-language evidence for an officer who records and explains the final call.",
+          ],
         ].map(([n, title, body]) => (
           <article key={n}>
             <span className="pillar-number">{n}</span>
@@ -217,13 +232,22 @@ export default function App() {
         )}
         <div className="header-actions">
           {borrower && (
-            <button
-              className="language-button"
-              onClick={() => setLanguage(language === "bn" ? "en" : "bn")}
-              lang={language === "bn" ? "en" : "bn"}
-            >
-              {language === "bn" ? "English" : "বাংলা"}
-            </button>
+            <label className="language-control">
+              <span>{language === "bn" ? "ভাষা" : "Language"}</span>
+              <select
+                className="language-button"
+                aria-label="Language / ভাষা"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+              >
+                <option value="bn" lang="bn">
+                  বাংলা
+                </option>
+                <option value="en" lang="en">
+                  English
+                </option>
+              </select>
+            </label>
           )}
           <label className="role-switch">
             <span>Demo role</span>

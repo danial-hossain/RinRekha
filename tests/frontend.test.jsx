@@ -1,4 +1,4 @@
-import React, { act } from "react";
+﻿import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { test, beforeEach, afterEach } from "node:test";
@@ -41,7 +41,10 @@ test("borrower page imports its layout and uses the full-width shell and fixed n
         .position,
       "fixed",
     );
-    await click(findButton("English"));
+    await change(
+      container.querySelector('[aria-label="Language / ভাষা"]'),
+      "en",
+    );
     assert.equal(
       window.getComputedStyle(container.querySelector(".borrower-shell"))
         .maxWidth,
@@ -291,9 +294,27 @@ test("guided officer form retains household and loan edits when navigating back"
   assert.ok(text().includes("Acknowledge the demonstration consent"));
 });
 
+test("language selector matches the displayed borrower language in both directions", async () => {
+  await render("/borrower");
+  const selector = container.querySelector(".language-control select");
+  assert.equal(selector.value, "bn");
+  assert.ok(container.querySelector("h1").textContent.includes("আজ আপনাকে"));
+  assert.equal(document.documentElement.lang, "bn");
+  await change(selector, "en");
+  assert.equal(selector.value, "en");
+  assert.equal(selector.selectedOptions[0].textContent, "English");
+  assert.ok(
+    container.querySelector("h1").textContent.includes("How can we help"),
+  );
+  assert.equal(document.documentElement.lang, "en");
+  await change(selector, "bn");
+  assert.equal(selector.selectedOptions[0].textContent, "বাংলা");
+  assert.ok(container.querySelector("h1").textContent.includes("আজ আপনাকে"));
+  assert.equal(container.querySelector(".borrower-shell").lang, "bn");
+});
 test("borrower language, sample application, repayment dates, offers and privacy work", async () => {
   await render("/borrower/apply");
-  await click(findButton("English"));
+  await change(container.querySelector('[aria-label="Language / ভাষা"]'), "en");
   assert.ok(text().includes("How much would you like to borrow?"));
   for (let i = 0; i < 6; i++) await submit();
   await click(container.querySelector('input[type="checkbox"]'));
@@ -303,7 +324,7 @@ test("borrower language, sample application, repayment dates, offers and privacy
   await act(async () => root.unmount());
   root = createRoot(container);
   await render("/borrower/loans");
-  await click(findButton("English"));
+  await change(container.querySelector('[aria-label="Language / ভাষা"]'), "en");
   await click(findButton("26"));
   assert.ok(
     container
@@ -313,13 +334,13 @@ test("borrower language, sample application, repayment dates, offers and privacy
   await act(async () => root.unmount());
   root = createRoot(container);
   await render("/borrower/offers");
-  await click(findButton("English"));
+  await change(container.querySelector('[aria-label="Language / ভাষা"]'), "en");
   await click(findButton("Help me understand the terms"));
   assert.ok(container.querySelector("dialog[open]"));
   await act(async () => root.unmount());
   root = createRoot(container);
   await render("/borrower/privacy");
-  await click(findButton("English"));
+  await change(container.querySelector('[aria-label="Language / ভাষা"]'), "en");
   await click(container.querySelector('input[type="checkbox"]'));
   await click(findButton("Withdraw sample consent"));
   assert.equal(
@@ -331,7 +352,7 @@ test("borrower language, sample application, repayment dates, offers and privacy
 
 test("SOS confirmation is simulated and reflected in the officer hardship state", async () => {
   await render("/borrower/sos");
-  await click(findButton("English"));
+  await change(container.querySelector('[aria-label="Language / ভাষা"]'), "en");
   await click(container.querySelector('input[type="radio"]'));
   await submit();
   assert.ok(text().includes("Sample assistance request complete"));
