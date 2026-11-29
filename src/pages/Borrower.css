@@ -7,10 +7,13 @@
   min-height: 90px;
   border-bottom: 1px solid var(--stone);
 }
+:root {
+  --borrower-nav-height: 76px;
+}
 .borrower-shell {
   max-width: 1280px;
   margin: auto;
-  padding: 24px 5% 60px;
+  padding: 24px 5% calc(var(--borrower-nav-height) + 24px + env(safe-area-inset-bottom, 0px));
 }
 .borrower-shell[lang="bn"],
 :lang(bn) {
@@ -617,7 +620,7 @@ progress::-moz-progress-bar {
 }
 @media (max-width: 800px) {
   .borrower-shell {
-    padding: 20px 25px 45px;
+    padding: 20px 25px calc(var(--borrower-nav-height) + 24px + env(safe-area-inset-bottom, 0px));
   }
   .borrower-app .topbar {
     flex-wrap: nowrap;
@@ -634,7 +637,7 @@ progress::-moz-progress-bar {
 }
 @media (max-width: 560px) {
   .borrower-shell {
-    padding: 12px 22px 40px;
+    padding: 12px 22px calc(var(--borrower-nav-height) + 24px + env(safe-area-inset-bottom, 0px));
   }
   .borrower-page-meta {
     margin-bottom: 22px;
@@ -1678,6 +1681,7 @@ progress::-moz-progress-bar {
 @media (min-width: 1000px) {
   .borrower-shell {
     padding-top: 28px;
+    padding-bottom: calc(96px + 24px + env(safe-area-inset-bottom, 0px));
   }
   .borrower-shell h1,
   .borrower-shell[lang="bn"] h1 {
@@ -1952,4 +1956,58 @@ progress::-moz-progress-bar {
   .borrower-app .header-actions {
     align-items: flex-end;
   }
+}
+
+.option-monthly {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+.demo-controls-details {
+  margin-top: 24px;
+  padding: 12px 16px;
+  border: 1px dashed var(--stone);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.55);
+}
+.demo-controls-details summary {
+  cursor: pointer;
+  font-size: 0.875rem;
+  color: var(--taupe);
+  font-weight: 600;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+.borrower-stressed-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 16px;
+  border-left: 4px solid var(--amber, #b45309);
+}
+.borrower-secondary-apply {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.borrower-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--stone);
+  background: var(--white);
+  color: var(--ink);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+.borrower-secondary-btn:hover {
+  background: var(--paper);
 }

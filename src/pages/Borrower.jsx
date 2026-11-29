@@ -1,8 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./Borrower.css";
 import { Link, NavLink, Route, Routes } from "react-router-dom";
-import { journey, loans, scenarios, sosReasons, tk } from "../data.js";
-import { Field, Icon, Modal } from "../components.jsx";
+import {
+  activeLoansByBorrower,
+  initialRepaymentsByBorrower,
+  initialTodaysDueList,
+  journey,
+  loans,
+  scenarios,
+  sosReasons,
+  tk,
+} from "../data.js";
+import { getPerson, STAFF } from "../data/people.js";
+import {
+  computeRemainingBalance,
+  computeTotalArrears,
+  evaluateRepaymentSignals,
+  normalizeRepaymentEntry,
+} from "../lib/repaymentSignals.js";
+import { classifyBorrowerAttention } from "../lib/collectionInsights.js";
+import {
+  EVIDENCE_SOURCES,
+  INITIAL_INCOME_EVIDENCE,
+  summarizeIncomeEvidence,
+} from "../lib/incomeEvidence.js";
+import { computeSamplePricing } from "../lib/assessmentRules.js";
+import { INITIAL_NOTEBOOK_ROWS, pickSuggestedOption } from "../lib/aiInsights.js";
+import { Field, Icon, InsightBadge, InsightCard, Modal } from "../components.jsx";
 import { RiverScene } from "../immersive.jsx";
 function useWords(language) {
   return (bn, en) => (language === "bn" ? bn : en);
@@ -12,8 +36,46 @@ const money = (n, language) =>
   language === "bn" ? "৳" + bnDigits(n.toLocaleString("en-IN")) : tk(n);
 const CAPACITY = 2000,
   SCALE = 4000;
-function BorrowerHome({ language }) {
+function BorrowerHome({
+  language,
+  followupPlan = null,
+  repaymentsByBorrower = initialRepaymentsByBorrower,
+  dueList = initialTodaysDueList,
+  activeLoans = activeLoansByBorrower,
+  previewBorrowerId = "RB-2041",
+  onChangePreviewBorrower,
+}) {
   const t = useWords(language);
+  const [applyWarningOpen, setApplyWarningOpen] = useState(false);
+  const [officerContacted, setOfficerContacted] = useState(false);
+
+  const person = getPerson(previewBorrowerId);
+  const loan = activeLoans[previewBorrowerId] ||
+    activeLoansByBorrower[previewBorrowerId] || {
+      scheduledInstalment: 2500,
+      nextDueDate: "2026-11-29",
+    };
+  const history = repaymentsByBorrower[previewBorrowerId] || [];
+  const dueRow = dueList.find((d) => d.id === previewBorrowerId);
+  const arrears = computeTotalArrears(history);
+  const signals = evaluateRepaymentSignals(history);
+  const attention = classifyBorrowerAttention(history);
+  const isStressed =
+    arrears > 0 ||
+    dueRow?.outcome === "couldnt_pay" ||
+    dueRow?.outcome === "absent" ||
+    signals.hasWarning ||
+    attention.level === "high" ||
+    Boolean(followupPlan);
+
+  const hasApprovedPlan =
+    followupPlan?.status === "approved" && followupPlan.newMonthly > 0;
+  const shownInstalment = hasApprovedPlan
+    ? followupPlan.newMonthly
+    : loan.scheduledInstalment;
+  const firstBn = person.nameBn.split(" ")[0];
+  const firstEn = person.name.split(" ")[0];
+
   return (
     <>
       <section className="borrower-hero">
@@ -29,8 +91,8 @@ function BorrowerHome({ language }) {
           </h1>
           <p className="lede">
             {t(
-              "স্বাগতম, রহিমা। আপনার পরিবারের প্রয়োজন আগে।",
-              "Welcome, Rahima. Your household’s needs come first.",
+              `স্বাগতম, ${firstBn}। আপনার পরিবারের প্রয়োজন আগে।`,
+              `Welcome, ${firstEn}. Your household’s needs come first.`,
             )}
           </p>
         </div>
@@ -43,20 +105,105 @@ function BorrowerHome({ language }) {
       </section>
       <div className="b-layout">
         <div className="b-main">
-          <Link className="borrower-primary" to="/borrower/apply">
-            <span className="borrower-action-icon">
-              <Icon name="plus" size={30} />
-            </span>
-            <div>
-              <h2>{t("নতুন ঋণের আবেদন করুন", "Apply for a new loan")}</h2>
-              <p>
-                {t(
-                  "কয়েকটি সহজ ধাপে নমুনা আবেদন দেখুন",
-                  "Explore a sample application in a few simple steps",
+          {isStressed ? (
+            <>
+              <div className="card borrower-stressed-hero" role="region" aria-label={t("কিস্তির অবস্থা", "Instalment status")}>
+                <h2>
+                  {t(
+                    `আপনার ২৯ নভেম্বরের কিস্তি (${money(loan.scheduledInstalment, "bn")}) এখনো বাকি`,
+                    `Your 29 November instalment (${money(loan.scheduledInstalment, "en")}) is still unpaid`,
+                  )}
+                </h2>
+                <div className="repayments-form-actions">
+                  <Link className="button primary" to="/borrower/sos">
+                    {t("কিস্তি দিতে সমস্যা হচ্ছে", "Having difficulty with instalments")}
+                  </Link>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => setOfficerContacted(true)}
+                  >
+                    {t("কর্মকর্তার সঙ্গে কথা বলুন", "Speak with your officer")}
+                  </button>
+                </div>
+                {officerContacted && (
+                  <p className="fine" role="status">
+                    {t(
+                      `আপনার বার্তা ${STAFF.officer.nameBn} (কাজীপুর শাখা)-কে পাঠানো হয়েছে (নমুনা)।`,
+                      `Your request has been sent to ${STAFF.officer.name} (Kazipur branch) (sample).`,
+                    )}
+                  </p>
                 )}
-              </p>
-            </div>
-          </Link>
+                {followupPlan && (
+                  <div className="notice" role="status">
+                    <Icon name="info" />
+                    <div>
+                      <p>
+                        {t(
+                          "আপনার জন্য নতুন কিস্তির প্রস্তাব আছে",
+                          "You have a new instalment proposal",
+                        )}
+                      </p>
+                      <Link className="text-link" to="/borrower/sos">
+                        {t("প্রস্তাব দেখুন", "View proposal")} →
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="borrower-secondary-apply">
+                <button
+                  type="button"
+                  className="borrower-secondary-btn"
+                  onClick={() => setApplyWarningOpen((v) => !v)}
+                >
+                  <Icon name="plus" size={20} />
+                  <span>{t("নতুন ঋণের আবেদন করুন", "Apply for a new loan")}</span>
+                </button>
+                {applyWarningOpen && (
+                  <div className="notice" role="note">
+                    <Icon name="info" />
+                    <div>
+                      <p>
+                        {t(
+                          "এখন আপনার কিস্তির চাপ বেশি। নতুন ঋণ নেওয়ার আগে কর্মকর্তার সঙ্গে কথা বলুন।",
+                          "Your repayment load is high right now. Please speak with your officer before taking a new loan.",
+                        )}
+                      </p>
+                      <div className="repayments-form-actions">
+                        <Link className="button secondary" to="/borrower/apply">
+                          {t("তবুও দেখুন", "Continue anyway")}
+                        </Link>
+                        <button
+                          type="button"
+                          className="button primary"
+                          onClick={() => setOfficerContacted(true)}
+                        >
+                          {t("কর্মকর্তার সঙ্গে কথা বলুন", "Speak with your officer")}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
+          ) : (
+            <Link className="borrower-primary" to="/borrower/apply">
+              <span className="borrower-action-icon">
+                <Icon name="plus" size={30} />
+              </span>
+              <div>
+                <h2>{t("নতুন ঋণের আবেদন করুন", "Apply for a new loan")}</h2>
+                <p>
+                  {t(
+                    "কয়েকটি সহজ ধাপে নমুনা আবেদন দেখুন",
+                    "Explore a sample application in a few simple steps",
+                  )}
+                </p>
+              </div>
+            </Link>
+          )}
           <div className="borrower-links">
             {[
               [
@@ -64,6 +211,12 @@ function BorrowerHome({ language }) {
                 "files",
                 "আমার আবেদনের অবস্থা",
                 "My application status",
+              ],
+              [
+                "evidence",
+                "upload",
+                "আয়ের প্রমাণ দিন",
+                "Share income evidence",
               ],
               [
                 "loans",
@@ -85,32 +238,49 @@ function BorrowerHome({ language }) {
           <div className="next-payment">
             <Icon name="calendar" />
             <div>
-              <span>{t("পরবর্তী নমুনা কিস্তি", "Next sample instalment")}</span>
-              <strong>{t("৳৩,৫০০", "Tk 3,500")}</strong>
-              <p>
-                {t(
-                  "৫ ডিসেম্বর ২০২৬ · শাপলা এমএফআই",
-                  "5 December 2026 · Shapla MFI",
+              <span>
+                {hasApprovedPlan
+                  ? t("অনুমোদিত নতুন কিস্তি", "Approved new instalment")
+                  : t("পরবর্তী নমুনা কিস্তি", "Next sample instalment")}
+                {!hasApprovedPlan && isStressed && (
+                  <>
+                    {" "}
+                    <span className="chip bad">{t("বাকি", "Overdue")}</span>
+                  </>
                 )}
+              </span>
+              <strong>{money(shownInstalment, language)}</strong>
+              <p>
+                {hasApprovedPlan
+                  ? t(
+                    `আগের ${money(followupPlan.oldMonthly, "bn")} থেকে কমানো হয়েছে · কাজীপুর শাখা · শাপলা কেন্দ্র`,
+                    `Reduced from ${money(followupPlan.oldMonthly, "en")} · Kazipur branch · Shapla Centre`,
+                  )
+                  : t(
+                    `২৯ নভেম্বর ২০২৬ · ${loan.frequency === "Weekly" ? "সাপ্তাহিক" : "মাসিক"} · কাজীপুর শাখা · শাপলা কেন্দ্র`,
+                    `29 November 2026 · ${loan.frequency === "Weekly" ? "Weekly" : "Monthly"} · Kazipur branch · Shapla Centre`,
+                  )}
               </p>
             </div>
-            <Link to="/borrower/loans">
-              {t("সময়সূচি দেখুন", "View schedule")}
+            <Link to={hasApprovedPlan ? "/borrower/sos" : "/borrower/loans"}>
+              {hasApprovedPlan
+                ? t("নতুন পরিকল্পনা দেখুন", "View new plan")
+                : t("সময়সূচি দেখুন", "View schedule")}
             </Link>
           </div>
           <div className="borrower-capacity">
-            <p>
-              {t(
-                "সংসারের খরচ ও জরুরি সঞ্চয় রাখার পরে",
-                "After essentials, existing instalments and an emergency buffer",
-              )}
-            </p>
             <h2>
               {t(
-                "অতিরিক্ত কিস্তির জন্য আনুমানিক ৳২,০০০",
-                "About Tk 2,000 for additional monthly repayments",
+                "নতুন ঋণের জন্য মাসে আনুমানিক ৳২,০০০ কিস্তি দিতে পারবেন",
+                "You can pay an estimated Tk 2,000 per month for a new loan",
               )}
             </h2>
+            <p>
+              {t(
+                "(চলতি কিস্তি ৳৯,০০০ দেওয়ার পরে)",
+                "(after Tk 9,000 in existing instalments)",
+              )}
+            </p>
             <small>
               {t(
                 "নমুনা হিসাব। ঋণ অনুমোদনের নিশ্চয়তা নয়।",
@@ -137,6 +307,33 @@ function BorrowerHome({ language }) {
           </Link>
         </aside>
       </div>
+      <details className="demo-controls-details">
+        <summary>
+          {t("ডেমো নিয়ন্ত্রণ · শুধু ডেমোর জন্য", "Demo controls · For demo only")}
+        </summary>
+        <label className="field">
+          {t("ঋণগ্রহীতার অবস্থা দেখুন", "Preview borrower state")}
+          <select
+            value={previewBorrowerId}
+            onChange={(e) =>
+              onChangePreviewBorrower && onChangePreviewBorrower(e.target.value)
+            }
+          >
+            <option value="RB-2041">
+              {t(
+                `${getPerson("RB-2041").nameBn} · কিস্তি বাকি / চাপের অবস্থা`,
+                `${getPerson("RB-2041").name} · Overdue / attention needed`,
+              )}
+            </option>
+            <option value="RB-2063">
+              {t(
+                `${getPerson("RB-2063").nameBn} · নিয়মিত পরিশোধ`,
+                `${getPerson("RB-2063").name} · On track`,
+              )}
+            </option>
+          </select>
+        </label>
+      </details>
     </>
   );
 }
@@ -262,9 +459,9 @@ function BorrowerApply({ language }) {
                   <p className="answer-preview">
                     {q[0] === "months"
                       ? t(
-                          `${bnDigits(values.months)} মাস`,
-                          `${values.months} months`,
-                        )
+                        `${bnDigits(values.months)} মাস`,
+                        `${values.months} months`,
+                      )
                       : money(Number(values[q[0]]), language)}
                   </p>
                 )}
@@ -357,11 +554,59 @@ function BorrowerApply({ language }) {
 function MySafeLine({ language }) {
   const t = useWords(language),
     [selected, setSelected] = useState(0),
-    s = scenarios[selected];
+    [showWhy, setShowWhy] = useState(false);
+  const safeLineOptions = [
+    {
+      id: "original",
+      titleBn: "আপনার আবেদন",
+      titleEn: "Your request",
+      amount: 40000,
+      months: 12,
+      monthly: 3333,
+      over: 1333,
+      remaining: -1333,
+    },
+    {
+      id: "smaller",
+      titleBn: "কম ঋণ",
+      titleEn: "Smaller loan",
+      amount: 20000,
+      months: 12,
+      monthly: 1667,
+      over: 0,
+      remaining: 333,
+    },
+    {
+      id: "longer",
+      titleBn: "বেশি সময়",
+      titleEn: "Longer term",
+      amount: 40000,
+      months: 24,
+      monthly: 1667,
+      over: 0,
+      remaining: 333,
+    },
+    {
+      id: "middle",
+      titleBn: "মাঝামাঝি",
+      titleEn: "Middle option",
+      amount: 30000,
+      months: 18,
+      monthly: 1667,
+      over: 0,
+      remaining: 333,
+    },
+  ];
+  const pricedSafeLineOptions = safeLineOptions.map((o) => ({
+    ...o,
+    totalToRepay: computeSamplePricing(o.amount, o.months).totalToRepay,
+  }));
+  const suggestion = pickSuggestedOption(pricedSafeLineOptions, CAPACITY);
+  const s = safeLineOptions[selected];
   return (
     <>
       <p className="eyebrow">
-        {t("আপনার পরিবারের জন্য একটু স্বস্তি", "ROOM FOR YOUR Household")}
+        {t("আপনার পরিবারের জন্য একটু স্বস্তি", "Room for your household")}
       </p>
       <h1>{t("আমার ঋণরেখা", "My Safe Line")}</h1>
       <div className="b-layout side-first">
@@ -370,11 +615,17 @@ function MySafeLine({ language }) {
             <Icon size={38} />
             <h2>
               {t(
-                "আপনার অতিরিক্ত মাসিক কিস্তি দেওয়ার আনুমানিক সামর্থ্য ৳২,০০০।",
-                "Your estimated additional monthly repayment capacity is Tk 2,000.",
+                "নতুন ঋণের জন্য মাসে আনুমানিক ৳২,০০০ কিস্তি দিতে পারবেন",
+                "You can pay an estimated Tk 2,000 per month for a new loan",
               )}
             </h2>
             <p>
+              {t(
+                "(চলতি কিস্তি ৳৯,০০০ দেওয়ার পরে)",
+                "(after Tk 9,000 in existing instalments)",
+              )}
+            </p>
+            <p className="fine">
               {t(
                 "আয় ৳২৫,০০০ থেকে সংসারের খরচ ৳১২,০০০, চলতি কিস্তি ৳৯,০০০ ও জরুরি অর্থ ৳২,০০০ রাখার পরে।",
                 "After Tk 12,000 essentials, Tk 9,000 existing instalments and Tk 2,000 buffer from Tk 25,000 income.",
@@ -391,7 +642,7 @@ function MySafeLine({ language }) {
             <p className="picker-label">
               {t("নমুনা ঋণ বেছে নিন", "Choose a sample loan")}
             </p>
-            {scenarios.map((x, i) => (
+            {safeLineOptions.map((x, i) => (
               <button
                 type="button"
                 key={x.id}
@@ -399,14 +650,34 @@ function MySafeLine({ language }) {
                 className={selected === i ? "selected" : ""}
                 onClick={() => setSelected(i)}
               >
-                <b>{t(["মূল আবেদন", "কম ঋণ", "বেশি সময়"][i], x.name)}</b>
+                <b>{t(x.titleBn, x.titleEn)}</b>
                 <span>
                   {money(x.amount, language)} ·{" "}
                   {t(`${bnDigits(x.months)} মাস`, `${x.months} months`)}
                 </span>
+                <span className="option-monthly">
+                  ≈ {money(x.monthly, language)}
+                  {t("/মাস", "/month")}{" "}
+                  <span className={`chip ${x.over ? "bad" : "good"}`}>
+                    {x.over
+                      ? t("সামর্থ্যের বাইরে", "Beyond capacity")
+                      : t("সামর্থ্যের মধ্যে", "Within capacity")}
+                  </span>
+                </span>
+                {suggestion?.suggestedId === x.id && (
+                  <InsightBadge>
+                    {t("ঋণরেখার পরামর্শ", "RinRekha suggests")}
+                  </InsightBadge>
+                )}
               </button>
             ))}
           </div>
+          <p className="fine">
+            {t(
+              "১২ মাসে সর্বোচ্চ নিরাপদ ঋণ ≈ ৳২৪,০০০ (সেবা মাশুল বাদে)",
+              "Maximum safe loan over 12 months ≈ Tk 24,000 (before service charges)",
+            )}
+          </p>
           <div className={`capacity-gauge ${s.over ? "over" : "within"}`}>
             <div className="gauge-head">
               <p className="large-number">
@@ -416,15 +687,31 @@ function MySafeLine({ language }) {
               <span className="gauge-chip">
                 {s.over
                   ? t(
-                      `সামর্থ্যের চেয়ে ${money(s.monthly - CAPACITY, language)} বেশি`,
-                      `${tk(s.monthly - CAPACITY)} above capacity`,
-                    )
+                    `সামর্থ্যের চেয়ে ${money(s.monthly - CAPACITY, language)} বেশি`,
+                    `${tk(s.monthly - CAPACITY)} above capacity`,
+                  )
                   : t(
-                      `সামর্থ্যের মধ্যে · ${money(s.remaining, language)} বাকি`,
-                      `Within capacity · ${tk(s.remaining)} left`,
-                    )}
+                    `সামর্থ্যের মধ্যে · ${money(s.remaining, language)} বাকি`,
+                    `Within capacity · ${tk(s.remaining)} left`,
+                  )}
               </span>
             </div>
+            {(() => {
+              const pricing = computeSamplePricing(s.amount, s.months);
+              return (
+                <div className="sample-pricing-box">
+                  <p className="eyebrow">
+                    {t("উদাহরণের জন্য নমুনা মূল্য", "Sample pricing for illustration")}
+                  </p>
+                  <p className="fine">
+                    {t(
+                      `সেবা মাশুল (নমুনা সমহার ${bnDigits(pricing.ratePct)}%): ${money(pricing.serviceCharge, "bn")} · মোট পরিশোধযোগ্য: ${money(pricing.totalToRepay, "bn")} · সেবা মাশুলসহ মাসিক কিস্তি: ${money(pricing.monthlyInclCharge, "bn")}`,
+                      `Service charge (sample flat rate ${pricing.ratePct}%): ${money(pricing.serviceCharge, "en")} · Total to repay: ${money(pricing.totalToRepay, "en")} · Instalment incl. service charge: ${money(pricing.monthlyInclCharge, "en")}`,
+                    )}
+                  </p>
+                </div>
+              );
+            })()}
             <div
               className="borrower-capacity-line"
               role="img"
@@ -458,14 +745,53 @@ function MySafeLine({ language }) {
           <p className="notice">
             {s.over
               ? t(
-                  "এই ঋণের কিস্তি আপনার পরিবারের মাসিক খরচের ওপর অতিরিক্ত চাপ তৈরি করতে পারে।",
-                  "This instalment may put extra pressure on household expenses.",
-                )
+                "এই ঋণের কিস্তি আপনার পরিবারের মাসিক খরচের ওপর অতিরিক্ত চাপ তৈরি করতে পারে।",
+                "This instalment may put extra pressure on household expenses.",
+              )
               : t(
-                  "এই নমুনায় মাসে প্রায় ৳৩৩৩ অবশিষ্ট থাকে। ঋণ কর্মকর্তার সঙ্গে সব খরচ যাচাই করুন।",
-                  "This sample leaves about Tk 333 per month. Review all costs with your officer.",
-                )}
+                "এই নমুনায় মাসে প্রায় ৳৩৩৩ অবশিষ্ট থাকে। ঋণ কর্মকর্তার সঙ্গে সব খরচ যাচাই করুন।",
+                "This sample leaves about Tk 333 per month. Review all costs with your officer.",
+              )}
           </p>
+          <button
+            type="button"
+            className="why-insight-toggle"
+            aria-expanded={showWhy}
+            onClick={() => setShowWhy((v) => !v)}
+          >
+            <span aria-hidden="true">✦</span>
+            {t("কেন এই পরামর্শ?", "Why this suggestion?")}
+          </button>
+          {showWhy && (
+            <InsightCard
+              className="why-insight-card"
+              eyebrow={t("ঋণরেখার পরামর্শ", "RinRekha insight")}
+              title={t("কেন এই পরামর্শ?", "Why this suggestion?")}
+              footer={t(
+                "পরামর্শ · চূড়ান্ত সিদ্ধান্ত আপনার ও কর্মকর্তার",
+                "Suggestion · you and your officer decide",
+              )}
+            >
+              <p>
+                {t(
+                  "১. এই বিকল্পের কিস্তি আপনার নিরাপদ সীমার (৳২,০০০) ভেতরে থাকে।",
+                  "1. This option keeps the monthly instalment inside your safe limit (Tk 2,000).",
+                )}
+              </p>
+              <p>
+                {t(
+                  "২. সামর্থ্যের মধ্যে থাকা বিকল্পগুলোর মধ্যে এতে মোট পরিশোধ সবচেয়ে কম।",
+                  "2. Among options within capacity, it has the lowest total repayment.",
+                )}
+              </p>
+              <p>
+                {t(
+                  "৩. জরুরি খরচ ও আগের কিস্তি দেওয়ার পরও হাতে কিছু টাকা বাকি থাকে।",
+                  "3. It leaves a small cushion after household essentials and existing loans.",
+                )}
+              </p>
+            </InsightCard>
+          )}
           <p className="fine">
             {t(
               "সেবা মাশুল বাদে নমুনা হিসাব। বেশি সময়ে মোট খরচ বাড়তে পারে। ঋণ অনুমোদনের নিশ্চয়তা নয়।",
@@ -480,28 +806,60 @@ function MySafeLine({ language }) {
     </>
   );
 }
-function ApplicationTimeline({ language }) {
+function ApplicationTimeline({ language, evidence = INITIAL_INCOME_EVIDENCE }) {
   const t = useWords(language),
     [state, setState] = useState(2);
+  const evidenceSummary = summarizeIncomeEvidence(evidence);
+  const nextStepSentence = [
+    [
+      "একজন ঋণ কর্মকর্তা শীঘ্রই আপনার তথ্য যাচাই শুরু করবেন।",
+      "A loan officer will begin verifying your details shortly.",
+    ],
+    [
+      "তথ্য যাচাই শেষ হলে কর্মকর্তা আপনার আবেদনটি পর্যালোচনা করবেন।",
+      "Once verification finishes, the officer will review your application.",
+    ],
+    [
+      "ঋণ কর্মকর্তা আপনার পরিবারের নিরাপদ সীমা যাচাই করে পরবর্তী করণীয় জানাবেন।",
+      "The officer is checking your household Safe Line and will share next steps.",
+    ],
+    [
+      "আপনার জন্য প্রস্তাবিত বিকল্প শর্তগুলো দেখে আপনার মতামত জানান।",
+      "Review the proposed alternative terms and choose what fits your household.",
+    ],
+    [
+      "চূড়ান্ত সিদ্ধান্ত শাখা ব্যবস্থাপকের অনুমোদনের পর জানানো হয়েছে।",
+      "The final decision has been communicated after branch review.",
+    ],
+  ][state] || [
+    "ঋণ কর্মকর্তা আপনার আবেদনটি পর্যালোচনা করছেন।",
+    "The officer is reviewing your application.",
+  ];
   return (
     <>
       <p className="eyebrow">
         RB-2041 · {t("নমুনা আবেদন", "Sample application")}
       </p>
       <h1>{t("আপনার আবেদনের পথচলা", "Your application journey")}</h1>
-      <label className="field">
-        {t("নমুনা অবস্থা দেখুন", "Explore a predefined state")}
-        <select
-          value={state}
-          onChange={(e) => setState(Number(e.target.value))}
-        >
-          {journey.map(([bn, en], i) => (
-            <option value={i} key={en}>
-              {t(bn, en)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="notice" role="status">
+        <Icon name="info" />
+        <div>
+          <p>
+            {evidenceSummary.hasEvidence
+              ? t(
+                  "অবস্থা: পর্যালোচনার অপেক্ষায় — আপনার দেওয়া আয়ের প্রমাণ নমুনায় যুক্ত হয়েছে।",
+                  "Status: Awaiting review — your shared income evidence has been added.",
+                )
+              : t(
+                  "অবস্থা: তথ্য প্রয়োজন (Information needed) — আনুষ্ঠানিক কাগজপত্র না থাকলে আপনি ঐচ্ছিকভাবে আয়ের প্রমাণ দিতে পারেন।",
+                  "Status: Information needed — if you lack formal records, you can optionally share income evidence.",
+                )}
+          </p>
+          <Link className="text-link" to="/borrower/evidence">
+            {t("আয়ের প্রমাণ দিন", "Share income evidence")} →
+          </Link>
+        </div>
+      </div>
       <div className="b-layout">
         <div className="b-main">
           <div className="journey-meter" aria-hidden="true">
@@ -520,7 +878,12 @@ function ApplicationTimeline({ language }) {
                 <div>
                   <b>{t(bn, en)}</b>
                   {i === state && (
-                    <p>{t("নির্বাচিত নমুনা ধাপ", "Selected sample stage")}</p>
+                    <p>{t("বর্তমান ধাপ", "Current step")}</p>
+                  )}
+                  {i === 3 && state === 3 && (
+                    <Link className="text-link" to="/borrower/offers">
+                      {t("বিকল্প শর্তগুলো দেখুন", "See the options")} →
+                    </Link>
                   )}
                 </div>
               </li>
@@ -529,43 +892,118 @@ function ApplicationTimeline({ language }) {
         </div>
         <aside className="b-side">
           <details open>
-            <summary>
-              {t("আবেদনের নমুনা তথ্য", "Sample application details")}
-            </summary>
+            <summary>{t("আপনার আবেদন", "Your application")}</summary>
             <dl className="summary-list">
               <div>
                 <dt>{t("চাওয়া ঋণ", "Requested")}</dt>
-                <dd>Tk 40,000 / 12 {t("মাস", "months")}</dd>
+                <dd>
+                  {money(40000, language)} · {t("১২ মাস", "12 months")}
+                </dd>
               </div>
               <div>
-                <dt>{t("প্রস্তাবিত বিকল্প", "Proposed alternative")}</dt>
-                <dd>Tk 20,000 / 12 {t("মাস", "months")}</dd>
+                <dt>{t("ঋণ কর্মকর্তা", "Officer")}</dt>
+                <dd>{t(STAFF.officer.nameBn, STAFF.officer.name)}</dd>
+              </div>
+              <div>
+                <dt>{t("শাখা", "Branch")}</dt>
+                <dd>{t("কাজীপুর শাখা", "Kazipur branch")}</dd>
               </div>
               <div>
                 <dt>{t("অনুমোদিত শর্ত", "Approved terms")}</dt>
-                <dd>
-                  {t("কোনোটিই নয় — শুধু নমুনা", "None — demonstration only")}
-                </dd>
+                <dd>{t("এখনো সিদ্ধান্ত হয়নি", "Not decided yet")}</dd>
+              </div>
+              <div>
+                <dt>{t("পরবর্তী ধাপে যা হবে", "What happens next")}</dt>
+                <dd>{t(nextStepSentence[0], nextStepSentence[1])}</dd>
               </div>
             </dl>
           </details>
-          <p className="fine">
-            {t(
-              "অবস্থা নির্বাচন শুধু নমুনা দেখায়। এটি বাস্তব আবেদন বা অনুমোদন নয়।",
-              "State selection only explores fixtures. This is not an actual application or approval.",
-            )}
-          </p>
-          <Link className="button primary" to="/borrower/offers">
-            {t("প্রস্তাবিত বিকল্প দেখুন", "See proposed alternatives")}
-          </Link>
         </aside>
       </div>
+      <details className="demo-controls-details">
+        <summary>
+          {t("ডেমো নিয়ন্ত্রণ · শুধু ডেমোর জন্য", "Demo controls · For demo only")}
+        </summary>
+        <label className="field">
+          {t("নমুনা অবস্থা দেখুন", "Explore a predefined state")}
+          <select
+            value={state}
+            onChange={(e) => setState(Number(e.target.value))}
+          >
+            {journey.map(([bn, en], i) => (
+              <option value={i} key={en}>
+                {t(bn, en)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </details>
     </>
   );
 }
 function AlternativeOffers({ language }) {
   const t = useWords(language),
-    [action, setAction] = useState(null);
+    [action, setAction] = useState(null),
+    [showWhy, setShowWhy] = useState(false);
+  const rawOffers = [
+    {
+      id: "orig",
+      titleBn: "আপনার আবেদন",
+      titleEn: "Your request",
+      amount: 40000,
+      months: 12,
+      monthly: 3333,
+      over: true,
+      benefitBn: "পুরো টাকা একসাথে পাবেন",
+      benefitEn: "Receive the full amount",
+      tradeoffBn: "মাসিক কিস্তি সামর্থ্যের চেয়ে বেশি",
+      tradeoffEn: "Monthly instalment exceeds capacity",
+    },
+    {
+      id: "small",
+      titleBn: "কম ঋণ",
+      titleEn: "Smaller loan",
+      amount: 20000,
+      months: 12,
+      monthly: 1667,
+      over: false,
+      benefitBn: "কিস্তি সামর্থ্যের মধ্যে থাকে",
+      benefitEn: "Instalment stays within capacity",
+      tradeoffBn: "কাজের জন্য টাকা কম পাবেন",
+      tradeoffEn: "Less money available for your plans",
+    },
+    {
+      id: "long",
+      titleBn: "বেশি সময়",
+      titleEn: "Longer term",
+      amount: 40000,
+      months: 24,
+      monthly: 1667,
+      over: false,
+      benefitBn: "পুরো টাকা পাবেন",
+      benefitEn: "Receive the full amount",
+      tradeoffBn: "পুরো টাকা পাবেন, তবে মোট খরচ বেশি হতে পারে",
+      tradeoffEn: "Full amount, though total cost may be higher",
+    },
+    {
+      id: "mid",
+      titleBn: "মাঝামাঝি",
+      titleEn: "Middle option",
+      amount: 30000,
+      months: 18,
+      monthly: 1667,
+      over: false,
+      benefitBn: "কিস্তি সামর্থ্যের মধ্যে ও মাঝারি ঋণ",
+      benefitEn: "Within capacity with a moderate amount",
+      tradeoffBn: "১৮ মাস ধরে পরিশোধ করতে হবে",
+      tradeoffEn: "Repayment spread over 18 months",
+    },
+  ];
+  const offerOptions = rawOffers.map((o) => ({
+    ...o,
+    totalToRepay: computeSamplePricing(o.amount, o.months).totalToRepay,
+  }));
+  const suggestion = pickSuggestedOption(offerOptions, CAPACITY);
   return (
     <>
       <p className="eyebrow">
@@ -574,26 +1012,43 @@ function AlternativeOffers({ language }) {
       <h1>{t("আপনার জন্য একটি বিকল্প", "Another option to consider")}</h1>
       <div className="b-layout">
         <div className="b-main">
-          <div className="offer-comparison">
-            {[scenarios[0], scenarios[1]].map((s, i) => (
+          <div className="offer-comparison four-offers">
+            {offerOptions.map((s) => (
               <div
                 key={s.id}
                 className={s.over ? "offer-over" : "offer-within"}
               >
+                {suggestion?.suggestedId === s.id && (
+                  <div className="offer-suggestion-wrap">
+                    <InsightBadge>
+                      {t("ঋণরেখার পরামর্শ", "RinRekha suggests")}
+                    </InsightBadge>
+                    <p className="fine">
+                      {t(suggestion.reasonBn, suggestion.reasonEn)}
+                    </p>
+                  </div>
+                )}
+                <p>{t(s.titleBn, s.titleEn)}</p>
+                <strong>{money(s.amount, language)}</strong>
                 <p>
-                  {t(
-                    i ? "নমুনা বিকল্প" : "আপনার মূল আবেদন",
-                    i ? "Sample alternative" : "Original request",
-                  )}
-                </p>
-                <strong>{tk(s.amount)}</strong>
-                <p>
-                  {s.months} {t("মাস", "months")}
+                  {language === "bn" ? bnDigits(s.months) : s.months}{" "}
+                  {t("মাস", "months")}
                 </p>
                 <b>
-                  ≈ {tk(s.monthly)} / {t("মাস", "month")}
+                  ≈ {money(s.monthly, language)} / {t("মাস", "month")}
                 </b>
                 <small>{t("শুধু মূল কিস্তি", "Principal only")}</small>
+                {(() => {
+                  const pricing = computeSamplePricing(s.amount, s.months);
+                  return (
+                    <p className="fine">
+                      {t(
+                        `নমুনা মূল্য: সেবা মাশুল ${money(pricing.serviceCharge, "bn")} (${bnDigits(pricing.ratePct)}%) · মোট পরিশোধ ${money(pricing.totalToRepay, "bn")} · মাশুলসহ কিস্তি ${money(pricing.monthlyInclCharge, "bn")}`,
+                        `Sample pricing: service charge ${money(pricing.serviceCharge, "en")} (${pricing.ratePct}%) · total to repay ${money(pricing.totalToRepay, "en")} · incl. charge ${money(pricing.monthlyInclCharge, "en")}/mo`,
+                      )}
+                    </p>
+                  );
+                })()}
                 <div className="offer-meter" aria-hidden="true">
                   <i
                     className={s.over ? "over" : ""}
@@ -608,13 +1063,17 @@ function AlternativeOffers({ language }) {
                     ? t("আনুমানিক সামর্থ্যের বাইরে", "Beyond estimated capacity")
                     : t("আনুমানিক সামর্থ্যের মধ্যে", "Within estimated capacity")}
                 </span>
+                <p className="fine">
+                  + {t(s.benefitBn, s.benefitEn)}
+                  <br />− {t(s.tradeoffBn, s.tradeoffEn)}
+                </p>
               </div>
             ))}
           </div>
-          <p>
+          <p className="fine">
             {t(
-              "কম ঋণ নিলে মাসিক কিস্তি কমে, তবে কাজের জন্য টাকাও কম পাবেন।",
-              "A smaller loan lowers the monthly principal, but provides less money for your plans.",
+              "আরও উপায় নিয়ে কর্মকর্তার সঙ্গে কথা বলুন: কিস্তি পেছানো, মৌসুমি কিস্তি, আগের ঋণ গোছানো",
+              "Speak with your officer about more options: payment pause, seasonal schedule, consolidating existing loans",
             )}
           </p>
           <p className="notice">
@@ -623,6 +1082,45 @@ function AlternativeOffers({ language }) {
               "Service charges and total repayment cost are unavailable. Ask an officer before deciding. No actual loan offer has been issued.",
             )}
           </p>
+          <button
+            type="button"
+            className="why-insight-toggle"
+            aria-expanded={showWhy}
+            onClick={() => setShowWhy((v) => !v)}
+          >
+            <span aria-hidden="true">✦</span>
+            {t("কেন এই পরামর্শ?", "Why this suggestion?")}
+          </button>
+          {showWhy && (
+            <InsightCard
+              className="why-insight-card"
+              eyebrow={t("ঋণরেখার পরামর্শ", "RinRekha insight")}
+              title={t("কেন এই পরামর্শ?", "Why this suggestion?")}
+              footer={t(
+                "পরামর্শ · চূড়ান্ত সিদ্ধান্ত আপনার ও কর্মকর্তার",
+                "Suggestion · you and your officer decide",
+              )}
+            >
+              <p>
+                {t(
+                  "১. এই বিকল্পের কিস্তি আপনার নিরাপদ সীমার (৳২,০০০) ভেতরে থাকে।",
+                  "1. This option keeps the monthly instalment inside your safe limit (Tk 2,000).",
+                )}
+              </p>
+              <p>
+                {t(
+                  "২. সামর্থ্যের মধ্যে থাকা বিকল্পগুলোর মধ্যে এতে মোট পরিশোধ সবচেয়ে কম।",
+                  "2. Among options within capacity, it has the lowest total repayment.",
+                )}
+              </p>
+              <p>
+                {t(
+                  "৩. সংসারের খরচ ও আগের কিস্তি দেওয়ার পরও হাতে একটু স্বস্তি থাকে।",
+                  "3. It leaves breathing room after essentials and existing loans.",
+                )}
+              </p>
+            </InsightCard>
+          )}
         </div>
         <aside className="b-side">
           <p className="side-title">
@@ -656,13 +1154,13 @@ function AlternativeOffers({ language }) {
           <p>
             {action === 0
               ? t(
-                  "মাসিক মূল কিস্তি প্রায় ৳১,৬৬৭। সেবা মাশুল যোগ হলে কিস্তি ও মোট খরচ বাড়বে। সব শর্ত বুঝে সিদ্ধান্ত নিন।",
-                  "Monthly principal is about Tk 1,667. Charges increase instalments and total cost. Review the complete terms before deciding.",
-                )
+                "মাসিক মূল কিস্তি প্রায় ৳১,৬৬৭। সেবা মাশুল যোগ হলে কিস্তি ও মোট খরচ বাড়বে। সব শর্ত বুঝে সিদ্ধান্ত নিন।",
+                "Monthly principal is about Tk 1,667. Charges increase instalments and total cost. Review the complete terms before deciding.",
+              )
               : t(
-                  "আপনার পছন্দের নমুনা দেখানো হয়েছে। কোনো গ্রহণ, চুক্তি বা বার্তা পাঠানো হয়নি।",
-                  "Your sample preference is shown. No acceptance, agreement or message has been sent.",
-                )}
+                "আপনার পছন্দের নমুনা দেখানো হয়েছে। কোনো গ্রহণ, চুক্তি বা বার্তা পাঠানো হয়নি।",
+                "Your sample preference is shown. No acceptance, agreement or message has been sent.",
+              )}
           </p>
           <button className="button primary" onClick={() => setAction(null)}>
             {t("বুঝেছি", "Understood")}
@@ -672,9 +1170,34 @@ function AlternativeOffers({ language }) {
     </>
   );
 }
-function MyLoans({ language }) {
+function MyLoans({
+  language,
+  repayments = initialRepaymentsByBorrower["RB-2041"] || [],
+}) {
   const t = useWords(language),
     [selected, setSelected] = useState(5);
+  const rahima = getPerson("RB-2041");
+  const activeLoan = activeLoansByBorrower["RB-2041"];
+  const remainingBalance = computeRemainingBalance(activeLoan.amount, repayments);
+  let runningBalance = activeLoan.amount;
+  const passbookEntries = [...repayments]
+    .map(normalizeRepaymentEntry)
+    .sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""))
+    .map((entry) => {
+      runningBalance = Math.max(0, runningBalance - (Number(entry.paid) || 0));
+      return {
+        ...entry,
+        remainingAfter: runningBalance,
+      };
+    })
+    .reverse()
+    .slice(0, 6);
+  const statusBnMap = {
+    on_time: ["সময়মতো", "On time"],
+    late: ["বিলম্বিত", "Late"],
+    partial: ["আংশিক", "Partial"],
+    missed: ["বকেয়া", "Missed"],
+  };
   return (
     <>
       <h1>{t("আমার ঋণ ও কিস্তি", "My loans & instalments")}</h1>
@@ -812,15 +1335,185 @@ function MyLoans({ language }) {
               </p>
             </div>
           </div>
+
+          <div className="passbook-qr-card">
+            <h3>
+              {t(
+                "এই QR কর্মকর্তাকে দেখান",
+                "Show this QR to your loan officer",
+              )}
+            </h3>
+            <div className="passbook-qr-box">
+              <svg
+                className="passbook-qr-svg"
+                viewBox="0 0 21 21"
+                role="img"
+                aria-label={t(
+                  "ডিজিটাল পাসবুক কিউআর (নমুনা)",
+                  "Digital passbook QR (sample)",
+                )}
+              >
+                <rect x="1" y="1" width="7" height="7" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <rect x="3" y="3" width="3" height="3" fill="currentColor" />
+                <rect x="13" y="1" width="7" height="7" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <rect x="15" y="3" width="3" height="3" fill="currentColor" />
+                <rect x="1" y="13" width="7" height="7" fill="none" stroke="currentColor" strokeWidth="1.5" />
+                <rect x="3" y="15" width="3" height="3" fill="currentColor" />
+                <rect x="10" y="2" width="2" height="2" fill="currentColor" />
+                <rect x="9" y="6" width="2" height="3" fill="currentColor" />
+                <rect x="10" y="10" width="3" height="2" fill="currentColor" />
+                <rect x="14" y="10" width="2" height="3" fill="currentColor" />
+                <rect x="17" y="13" width="3" height="2" fill="currentColor" />
+                <rect x="10" y="14" width="3" height="2" fill="currentColor" />
+                <rect x="14" y="17" width="3" height="3" fill="currentColor" />
+                <rect x="18" y="18" width="2" height="2" fill="currentColor" />
+              </svg>
+              <div>
+                <strong>{t(rahima.nameBn, rahima.name)}</strong>
+                <p className="fine">
+                  {t("সদস্য আইডি", "Member ID")}: {rahima.id}
+                </p>
+              </div>
+            </div>
+
+            <dl className="live-preview-stats">
+              <div>
+                <dt>{t("চলতি ঋণ", "Active loan")}</dt>
+                <dd>{money(activeLoan.amount, language)}</dd>
+              </div>
+              <div>
+                <dt>
+                  {activeLoan.frequency === "Weekly"
+                    ? t("সাপ্তাহিক কিস্তি", "Weekly instalment")
+                    : t("মাসিক কিস্তি", "Monthly instalment")}
+                </dt>
+                <dd>{money(activeLoan.scheduledInstalment, language)}</dd>
+              </div>
+              <div>
+                <dt>{t("সঞ্চয় স্থিতি", "Savings balance")}</dt>
+                <dd>
+                  {money(activeLoan.savingsBalance || 0, language)}{" "}
+                  <span className="fine">
+                    ({t("সাপ্তাহিক জমা", "weekly deposit")}{" "}
+                    {money(activeLoan.weeklySavings || 100, language)})
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt>{t("ঋণ চক্র", "Loan cycle")}</dt>
+                <dd>
+                  {t(
+                    `ঋণ চক্র ${bnDigits(activeLoan.loanCycle || 4)}`,
+                    `Loan cycle ${activeLoan.loanCycle || 4}`,
+                  )}
+                </dd>
+              </div>
+              <div>
+                <dt>{t("পরবর্তী তারিখ", "Next due date")}</dt>
+                <dd>
+                  {language === "bn"
+                    ? bnDigits(activeLoan.nextDueDate)
+                    : activeLoan.nextDueDate}
+                </dd>
+              </div>
+              <div>
+                <dt>{t("বাকি ঋণ", "Remaining balance")}</dt>
+                <dd>{money(remainingBalance, language)}</dd>
+              </div>
+            </dl>
+
+            <div>
+              <p className="fine">
+                {t("সাম্প্রতিক কিস্তি", "Recent passbook entries")}
+              </p>
+              <ul className="passbook-entries">
+                {passbookEntries.map((item) => {
+                  const displayDate = item.paidDate || item.dueDate;
+                  const [stBn, stEn] = statusBnMap[item.status] || statusBnMap.on_time;
+                  return (
+                    <li key={item.id}>
+                      <span>
+                        {language === "bn"
+                          ? bnDigits(displayDate)
+                          : displayDate}
+                      </span>
+                      <strong>{money(item.paid, language)}</strong>
+                      <span className="fine">{t(stBn, stEn)}</span>
+                      <span className="fine">
+                        {t("বাকি", "Remaining")}:{" "}
+                        {money(item.remainingAfter, language)}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            {activeLoan.cycleHistory && (
+              <div>
+                <p className="fine">
+                  {t("পূর্বের ঋণ চক্র", "Loan cycle history")}
+                </p>
+                <ul className="passbook-entries">
+                  {activeLoan.cycleHistory.map((c) => (
+                    <li key={c.cycle}>
+                      <span>
+                        {t(`চক্র ${bnDigits(c.cycle)}`, `Cycle ${c.cycle}`)}
+                      </span>
+                      <strong>{money(c.amount, language)}</strong>
+                      <span className="fine">
+                        {language === "bn"
+                          ? `${bnDigits(c.start)}–${bnDigits(c.end)}`
+                          : `${c.start}–${c.end}`}
+                      </span>
+                      <span className="fine">
+                        {language === "bn"
+                          ? `${bnDigits(c.onTimePct)}% সময়মতো`
+                          : `${c.onTimePct}% on-time`}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         </aside>
       </div>
     </>
   );
 }
-function FinancialSOS({ language, onHardship }) {
+function FinancialSOS({
+  language,
+  onHardship,
+  followupPlan,
+  onRaiseEarlyHardship,
+  onSubmitComplaint,
+}) {
   const t = useWords(language),
     [reason, setReason] = useState(""),
-    [sent, setSent] = useState(false);
+    [sent, setSent] = useState(false),
+    [planChoice, setPlanChoice] = useState(""),
+    [earlyMode, setEarlyMode] = useState(null), // null | "early" | "cannot_pay"
+    [earlyReason, setEarlyReason] = useState("অসুখ"),
+    [earlyDate, setEarlyDate] = useState("2026-12-10"),
+    [earlyNote, setEarlyNote] = useState(""),
+    [earlySent, setEarlySent] = useState(false),
+    [complaintCat, setComplaintCat] = useState("আচরণ"),
+    [complaintNote, setComplaintNote] = useState(""),
+    [complaintSent, setComplaintSent] = useState(false);
+  const complaintCategories = [
+    ["আচরণ", "Staff behaviour"],
+    ["হিসাবের ভুল", "Calculation error"],
+    ["তথ্য গোপনীয়তা", "Data privacy"],
+    ["অন্য", "Other"],
+  ];
+  const sosChipReasons = [
+    ["অসুখ", "Illness"],
+    ["ব্যবসায় ক্ষতি", "Business loss"],
+    ["বন্যা/দুর্যোগ", "Flood / disaster"],
+    ["অন্য ঋণের চাপ", "Other loans"],
+    ["কাজ বন্ধ", "Work stopped"],
+    ["অন্য", "Other"],
+  ];
   return (
     <div className="b-layout sos-layout">
       <div className="b-main">
@@ -838,6 +1531,154 @@ function FinancialSOS({ language, onHardship }) {
               "You don’t have to face it alone. Tell us what changed.",
             )}
           </p>
+        </div>
+
+        {followupPlan && (
+          <div className="passbook-qr-card" aria-live="polite">
+            <p className="eyebrow">
+              {followupPlan.status === "approved"
+                ? t("অনুমোদিত নতুন কিস্তির পরিকল্পনা", "Approved repayment plan")
+                : followupPlan.status === "sent_back"
+                  ? t("সংশোধনের জন্য ফেরত পাঠানো হয়েছে", "Sent back for review")
+                  : t("প্রস্তাবিত কিস্তির পরিকল্পনা", "Proposed repayment plan")}
+            </p>
+            <h3>{followupPlan.optionBn}</h3>
+            <p>
+              আগের কিস্তি: <b>{money(followupPlan.oldMonthly, "bn")}</b> → নতুন কিস্তি:{" "}
+              <b>
+                {followupPlan.newMonthly > 0
+                  ? money(followupPlan.newMonthly, "bn")
+                  : "শাখা পর্যালোচনা"}
+              </b>
+            </p>
+            {planChoice ? (
+              <p className="fine" role="status">
+                {planChoice === "agree"
+                  ? "ধন্যবাদ। আপনার সম্মতি নথিভুক্ত হয়েছে (সিমুলেটেড)।"
+                  : "আপনার অনুরোধ পাঠানো হয়েছে। ঋণ কর্মকর্তা আপনার সঙ্গে যোগাযোগ করবেন (সিমুলেটেড)।"}
+              </p>
+            ) : (
+              <div className="repayments-form-actions">
+                <button
+                  type="button"
+                  className="button primary"
+                  onClick={() => setPlanChoice("agree")}
+                >
+                  রাজি আছি
+                </button>
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={() => setPlanChoice("talk")}
+                >
+                  কর্মকর্তার সঙ্গে কথা বলতে চাই
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="passbook-qr-card">
+          <div className="repayments-form-actions">
+            <button
+              type="button"
+              className="button secondary"
+              aria-expanded={earlyMode === "early"}
+              onClick={() => {
+                setEarlySent(false);
+                setEarlyMode(earlyMode === "early" ? null : "early");
+              }}
+            >
+              {t(
+                "আগামী কিস্তি দিতে সমস্যা হতে পারে",
+                "May have difficulty with next instalment",
+              )}
+            </button>
+            <button
+              type="button"
+              className="button secondary"
+              aria-expanded={earlyMode === "cannot_pay"}
+              onClick={() => {
+                setEarlySent(false);
+                setEarlyMode(earlyMode === "cannot_pay" ? null : "cannot_pay");
+              }}
+            >
+              {t("কিস্তি দিতে পারছি না", "Cannot pay")}
+            </button>
+          </div>
+
+          {earlyMode &&
+            (earlySent ? (
+              <p className="fine" role="status">
+                {t(
+                  "আপনার তথ্য কর্মকর্তার ইনবক্সে নথিভুক্ত হয়েছে (সিমুলেটেড)।",
+                  "Your notice has been added to the officer inbox (simulated).",
+                )}
+              </p>
+            ) : (
+              <form
+                className="repayments-form"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (onRaiseEarlyHardship) {
+                    onRaiseEarlyHardship({
+                      reason: earlyReason,
+                      expectedDate: earlyDate,
+                      note: earlyNote.trim(),
+                      caseType: earlyMode,
+                    });
+                  }
+                  setEarlySent(true);
+                }}
+              >
+                <div className="field">
+                  <span>{t("সম্ভাব্য কারণ", "Reason")}</span>
+                  <div className="chip-radio-group" role="radiogroup" aria-label={t("সম্ভাব্য কারণ", "Reason")}>
+                    {sosChipReasons.map(([bnReason, enReason]) => {
+                      const val = language === "bn" ? bnReason : enReason;
+                      const active = earlyReason === bnReason || earlyReason === enReason;
+                      return (
+                        <button
+                          key={enReason}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          className={`borrower-chip ${active ? "active" : ""}`}
+                          onClick={() => setEarlyReason(val)}
+                        >
+                          {val}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="field">
+                  <label htmlFor="early-date">
+                    {t("সম্ভাব্য সমস্যার তারিখ", "Expected date")}
+                  </label>
+                  <input
+                    id="early-date"
+                    type="date"
+                    value={earlyDate}
+                    onChange={(e) => setEarlyDate(e.target.value)}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="early-note">
+                    {t("সংক্ষিপ্ত বিবরণ (ঐচ্ছিক)", "Note (optional)")}
+                  </label>
+                  <input
+                    id="early-note"
+                    type="text"
+                    value={earlyNote}
+                    onChange={(e) => setEarlyNote(e.target.value)}
+                  />
+                </div>
+                <button type="submit" className="button primary">
+                  {t("তথ্য পাঠান", "Send notice")}
+                </button>
+              </form>
+            ))}
         </div>
       </div>
       <div className="b-side">
@@ -935,6 +1776,75 @@ function FinancialSOS({ language, onHardship }) {
             </button>
           </form>
         )}
+        <div className="passbook-qr-card complaint-card">
+          <h3>{t("অভিযোগ জানান", "Submit a complaint")}</h3>
+          <p className="fine">
+            {t(
+              "কর্মীর আচরণ বা হিসাব সংক্রান্ত অভিযোগ সরাসরি শাখা ব্যবস্থাপকের কাছে যায়।",
+              "Complaints about staff or records go directly to the Branch manager.",
+            )}
+          </p>
+          {complaintSent ? (
+            <p className="fine" role="status">
+              {t(
+                "আপনার অভিযোগ গৃহীত হয়েছে (অবস্থা: গৃহীত / Received)। শাখা ব্যবস্থাপক এটি দেখবেন।",
+                "Your complaint has been received (Status: Received). The Branch manager will review it.",
+              )}
+            </p>
+          ) : (
+            <form
+              className="repayments-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const found =
+                  complaintCategories.find(
+                    ([bnC, enC]) => bnC === complaintCat || enC === complaintCat,
+                  ) || complaintCategories[0];
+                if (onSubmitComplaint) {
+                  onSubmitComplaint({
+                    category: found[0],
+                    categoryEn: found[1],
+                    note: complaintNote.trim(),
+                  });
+                }
+                setComplaintSent(true);
+              }}
+            >
+              <div className="chip-radio-group" role="radiogroup" aria-label={t("অভিযোগের ধরন", "Complaint category")}>
+                {complaintCategories.map(([bnC, enC]) => {
+                  const active = complaintCat === bnC || complaintCat === enC;
+                  return (
+                    <button
+                      key={enC}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      className={`borrower-chip ${active ? "active" : ""}`}
+                      onClick={() => setComplaintCat(bnC)}
+                    >
+                      {t(bnC, enC)}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="field">
+                <label htmlFor="complaint-note">
+                  {t("বিস্তারিত লিখুন", "Describe your concern")}
+                </label>
+                <input
+                  id="complaint-note"
+                  type="text"
+                  aria-label={t("বিস্তারিত লিখুন", "Describe your concern")}
+                  value={complaintNote}
+                  onChange={(e) => setComplaintNote(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="button secondary">
+                {t("অভিযোগ জমা দিন", "Send complaint")}
+              </button>
+            </form>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -1029,8 +1939,286 @@ function BorrowerPrivacy({ language }) {
     </>
   );
 }
-export default function Borrower({ language, onHardship }) {
+function BorrowerEvidence({
+  language,
+  evidence = INITIAL_INCOME_EVIDENCE,
+  onUpdateEvidence,
+}) {
   const t = useWords(language);
+  const summary = summarizeIncomeEvidence(evidence);
+  const [readingNotebook, setReadingNotebook] = useState(false);
+  const [notebookReady, setNotebookReady] = useState(() =>
+    Boolean(evidence?.salesNotebook?.shared),
+  );
+
+  useEffect(() => {
+    if (!evidence?.salesNotebook?.shared) {
+      setReadingNotebook(false);
+      setNotebookReady(false);
+    }
+  }, [evidence?.salesNotebook?.shared]);
+
+  const triggerNotebookRead = () => {
+    setReadingNotebook(true);
+    setNotebookReady(false);
+    setTimeout(() => {
+      setReadingNotebook(false);
+      setNotebookReady(true);
+    }, 450);
+  };
+
+  const updateCard = (id, patch) => {
+    if (!onUpdateEvidence) return;
+    onUpdateEvidence((prev) => ({
+      ...prev,
+      [id]: { ...(prev?.[id] || {}), ...patch },
+    }));
+  };
+
+  const withdrawCard = (id) => {
+    updateCard(id, {
+      consented: false,
+      shared: false,
+      fileName: "",
+      previewUrl: "",
+    });
+  };
+
+  const handleFileChange = (id, file) => {
+    if (!file) return;
+    const item = evidence?.[id] || {};
+    if (typeof window !== "undefined" && typeof window.FileReader !== "undefined" && file.type?.startsWith("image/")) {
+      const reader = new window.FileReader();
+      reader.onload = () => {
+        updateCard(id, {
+          consented: item.consented || true,
+          fileName: file.name,
+          previewUrl: typeof reader.result === "string" ? reader.result : "",
+          shared: true,
+        });
+      };
+      reader.readAsDataURL(file);
+    } else {
+      updateCard(id, {
+        consented: item.consented || true,
+        fileName: file.name,
+        previewUrl: "",
+        shared: true,
+      });
+    }
+    if (id === "salesNotebook") {
+      triggerNotebookRead();
+    }
+  };
+
+  return (
+    <div className="borrower-evidence-page">
+      <p className="eyebrow">
+        {t("আয়ের বিকল্প প্রমাণ · নমুনা", "Alternative income evidence · Sample")}
+      </p>
+      <h1>{t("আয়ের প্রমাণ দিন", "Share income evidence")}</h1>
+      <div className="notice" role="note">
+        <Icon name="info" />
+        <p>
+          {t(
+            "এগুলো দেওয়া ঐচ্ছিক। না দিলেও কর্মকর্তা আপনার তথ্য যাচাই করবেন।",
+            "Sharing these is optional. Even without them, an officer will still verify your details.",
+          )}
+        </p>
+      </div>
+
+      <div className="evidence-cards-grid">
+        {EVIDENCE_SOURCES.map((src) => {
+          const item = evidence?.[src.id] || {};
+          const isActive = Boolean(item.consented && item.shared);
+          return (
+            <section key={src.id} className="card evidence-card">
+              <h2>{t(src.titleBn, src.titleEn)}</h2>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={Boolean(item.consented)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    updateCard(src.id, {
+                      consented: checked,
+                      shared: checked ? item.shared : false,
+                    });
+                  }}
+                />
+                <span>
+                  {t(
+                    "আমি এই তথ্য যাচাইয়ের জন্য দেখাতে সম্মত আছি",
+                    "I consent to share this for verification",
+                  )}
+                </span>
+              </label>
+
+              {src.id === "mobileMoney" ? (
+                <div className="evidence-actions">
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() =>
+                      updateCard(src.id, { consented: true, shared: true })
+                    }
+                  >
+                    {t(
+                      "৩ মাসের সারাংশ দিন (নমুনা)",
+                      "Share 3 months (simulated)",
+                    )}
+                  </button>
+                </div>
+              ) : (
+                <div className="evidence-actions">
+                  <label className="evidence-upload-label">
+                    <span>
+                      {t(
+                        "ছবি বা নথি বাছাই করুন (ব্রাউজারের বাইরে যাবে না)",
+                        "Choose photo or file (stays in browser)",
+                      )}
+                    </span>
+                    <input
+                      type="file"
+                      accept={src.id === "salesNotebook" ? "image/*" : "image/*,.pdf"}
+                      onChange={(e) =>
+                        handleFileChange(src.id, e.target.files?.[0])
+                      }
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={() => {
+                      updateCard(src.id, {
+                        consented: true,
+                        shared: true,
+                        fileName:
+                          src.id === "salesNotebook"
+                            ? "halkhata-sample.jpg"
+                            : "electricity-bill-sample.pdf",
+                      });
+                      if (src.id === "salesNotebook") {
+                        triggerNotebookRead();
+                      }
+                    }}
+                  >
+                    {t("নমুনা ফাইল যোগ করুন", "Use sample file")}
+                  </button>
+                </div>
+              )}
+
+              {item.fileName && (
+                <p className="fine">
+                  {t("সংযুক্ত:", "Attached:")} <b>{item.fileName}</b>
+                </p>
+              )}
+              {item.previewUrl && (
+                <img
+                  src={item.previewUrl}
+                  alt={t(src.titleBn, src.titleEn)}
+                  className="evidence-preview-img"
+                />
+              )}
+
+              {isActive && (
+                <div className="signal-item good" role="status">
+                  <Icon name="check" size={16} />
+                  <span>{t(src.resultBn, src.resultEn)}</span>
+                </div>
+              )}
+
+              {src.id === "salesNotebook" && isActive && readingNotebook && (
+                <div className="notebook-ocr-box" role="status">
+                  <InsightBadge>
+                    {t("খাতা পড়া হচ্ছে…", "Reading the notebook…")}
+                  </InsightBadge>
+                </div>
+              )}
+
+              {src.id === "salesNotebook" && isActive && notebookReady && !readingNotebook && (
+                <div className="notebook-ocr-box">
+                  <p className="eyebrow">
+                    {t("খাতা থেকে পড়া হিসাব", "Extracted from notebook")}
+                  </p>
+                  <table className="collect-table">
+                    <thead>
+                      <tr>
+                        <th>{t("তারিখ", "Date")}</th>
+                        <th>{t("বিক্রি (৳)", "Sales (Tk)")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {INITIAL_NOTEBOOK_ROWS.map((row) => (
+                        <tr key={row.id}>
+                          <td>{row.date}</td>
+                          <td>
+                            {money(row.sales, language)}{" "}
+                            {row.flagged && (
+                              <span className="badge warn">
+                                {t("অনুগ্রহ করে যাচাই করুন", "please check")}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="fine">
+                    {t("আনুমানিক মাসিক আয়:", "Estimated monthly income:")}{" "}
+                    <b>{money(21000, language)}</b>
+                  </p>
+                </div>
+              )}
+
+              {(item.consented || item.shared) && (
+                <button
+                  type="button"
+                  className="text-link withdraw-consent-btn"
+                  onClick={() => withdrawCard(src.id)}
+                >
+                  {t("সম্মতি প্রত্যাহার করুন", "Withdraw consent")}
+                </button>
+              )}
+            </section>
+          );
+        })}
+      </div>
+
+      {summary.hasEvidence && (
+        <div className="card evidence-summary-card" role="status">
+          <p className="eyebrow">
+            {t("জমা দেওয়া প্রমাণের সারসংক্ষেপ", "Shared evidence summary")}
+          </p>
+          <p>
+            {t(
+              `মোট ${bnDigits(summary.sourceCount)}টি উৎস যুক্ত হয়েছে। আবেদন অবস্থা: পর্যালোচনার অপেক্ষায়।`,
+              `${summary.sourceCount} source(s) shared. Application status: Awaiting review.`,
+            )}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+export default function Borrower({
+  language,
+  onHardship,
+  repaymentsByBorrower = initialRepaymentsByBorrower,
+  dueList = initialTodaysDueList,
+  activeLoans = activeLoansByBorrower,
+  followupPlan = null,
+  followupPlans = {},
+  onRaiseEarlyHardship,
+  onSubmitComplaint,
+  incomeEvidence = INITIAL_INCOME_EVIDENCE,
+  onUpdateIncomeEvidence,
+}) {
+  const t = useWords(language);
+  const [previewBorrowerId, setPreviewBorrowerId] = useState("RB-2041");
+  const activePlan =
+    followupPlans[previewBorrowerId] ||
+    (previewBorrowerId === "RB-2041" ? followupPlan : null);
   return (
     <>
       <div className="borrower-shell" lang={language}>
@@ -1039,13 +2227,29 @@ export default function Borrower({ language, onHardship }) {
           <Link to="/borrower/privacy">
             {t("সম্মতি ও গোপনীয়তা", "Consent & privacy")}
           </Link>
+          <span className="sample-pill">
+            {t("কাল্পনিক নমুনা তথ্য", "Fictional sample data")}
+          </span>
         </div>
         <Routes>
           <Route
             path="privacy"
             element={<BorrowerPrivacy language={language} />}
           />
-          <Route index element={<BorrowerHome language={language} />} />
+          <Route
+            index
+            element={
+              <BorrowerHome
+                language={language}
+                followupPlan={activePlan}
+                repaymentsByBorrower={repaymentsByBorrower}
+                dueList={dueList}
+                activeLoans={activeLoans}
+                previewBorrowerId={previewBorrowerId}
+                onChangePreviewBorrower={setPreviewBorrowerId}
+              />
+            }
+          />
           <Route path="apply" element={<BorrowerApply language={language} />} />
           <Route
             path="safe-line"
@@ -1053,17 +2257,46 @@ export default function Borrower({ language, onHardship }) {
           />
           <Route
             path="journey"
-            element={<ApplicationTimeline language={language} />}
+            element={
+              <ApplicationTimeline
+                language={language}
+                evidence={incomeEvidence}
+              />
+            }
+          />
+          <Route
+            path="evidence"
+            element={
+              <BorrowerEvidence
+                language={language}
+                evidence={incomeEvidence}
+                onUpdateEvidence={onUpdateIncomeEvidence}
+              />
+            }
           />
           <Route
             path="offers"
             element={<AlternativeOffers language={language} />}
           />
-          <Route path="loans" element={<MyLoans language={language} />} />
+          <Route
+            path="loans"
+            element={
+              <MyLoans
+                language={language}
+                repayments={repaymentsByBorrower["RB-2041"] || []}
+              />
+            }
+          />
           <Route
             path="sos"
             element={
-              <FinancialSOS language={language} onHardship={onHardship} />
+              <FinancialSOS
+                language={language}
+                onHardship={onHardship}
+                followupPlan={followupPlan}
+                onRaiseEarlyHardship={onRaiseEarlyHardship}
+                onSubmitComplaint={onSubmitComplaint}
+              />
             }
           />
           <Route path="*" element={<BorrowerHome language={language} />} />

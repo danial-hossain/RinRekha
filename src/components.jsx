@@ -1,4 +1,5 @@
-import { useEffect, useRef, useId } from "react";
+import { useEffect, useRef, useId, useState } from "react";
+import { Link } from "react-router-dom";
 import { tk } from "./data.js";
 export function Icon({ name = "line", size = 22 }) {
   const paths = {
@@ -314,5 +315,220 @@ export function Field({ label, value, onChange, hint, ...rest }) {
       />
       {hint && <small id={hintId}>{hint}</small>}
     </label>
+  );
+}
+
+const DEMO_STEPS = [
+  {
+    to: "/workspace",
+    role: "officer",
+    en: "Workspace: Rahima Begum is Focus #1",
+    bn: "কর্মক্ষেত্র: রহিমা বেগম ১ নম্বর গুরুত্বের তালিকায়",
+  },
+  {
+    to: "/officer/collect",
+    role: "officer",
+    en: "Open collection → Rahima: “Came but couldn’t pay” → End of day summary",
+    bn: "সংগ্রহ খুলুন → রহিমা: “এসেছেন কিন্তু দিতে পারেননি” → দিনশেষের সারসংক্ষেপ",
+  },
+  {
+    to: "/officer/followup/RB-2041",
+    role: "officer",
+    en: "Follow-up case: reason, re-check safe line, extended term → Send for approval → Mark approved (demo)",
+    bn: "ফলো-আপ কেস: কারণ, নিরাপদ সীমা যাচাই, মেয়াদ বাড়ানো → অনুমোদনের জন্য পাঠান → অনুমোদিত (ডেমো)",
+  },
+  {
+    to: "/result/RB-2041",
+    role: "officer",
+    en: "Applications → Rahima’s Tk 40,000 (Distress-driven + repayment signals)",
+    bn: "আবেদনসমূহ → রহিমার ৳৪০,০০০ (চাপজনিত + কিস্তির সংকেত)",
+  },
+  {
+    to: "/borrower",
+    role: "borrower",
+    en: "Borrower Portal: Rahima sees her new instalment in simple Bangla",
+    bn: "ঋণগ্রহীতা পোর্টাল: সহজ বাংলায় নতুন কিস্তি দেখুন",
+  },
+];
+
+export function DemoGuide({ language = "en", onSwitchRole }) {
+  const [open, setOpen] = useState(false);
+  const bn = language === "bn";
+  const t = (b, e) => (bn ? b : e);
+
+  return (
+    <div className="demo-guide-wrap">
+      {open && (
+        <div
+          className="demo-guide-panel"
+          role="dialog"
+          aria-label={t("ডেমো গাইড", "Demo guide")}
+        >
+          <div className="demo-guide-head">
+            <strong>{t("এন্ড-টু-এন্ড ডেমো ধাপ", "End-to-end demo guide")}</strong>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t("বন্ধ করুন", "Close demo guide")}
+              onClick={() => setOpen(false)}
+            >
+              <Icon name="close" size={16} />
+            </button>
+          </div>
+          <ol className="demo-guide-list">
+            {DEMO_STEPS.map((step, idx) => (
+              <li key={idx}>
+                <Link
+                  to={step.to}
+                  onClick={() => {
+                    if (onSwitchRole && step.role) onSwitchRole(step.role);
+                    setOpen(false);
+                  }}
+                >
+                  <span className="demo-step-num">{idx + 1}.</span>{" "}
+                  <span>{t(step.bn, step.en)}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      <button
+        type="button"
+        className="demo-guide-btn"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Icon name="info" size={16} />
+        <span>{t("ডেমো গাইড", "Demo guide")}</span>
+      </button>
+    </div>
+  );
+}
+
+export function InsightBadge({ children, className = "" }) {
+  return (
+    <span className={`insight-badge ${className}`}>
+      <span aria-hidden="true">✦</span> {children}
+    </span>
+  );
+}
+
+export function InsightCard({
+  title,
+  eyebrow = "RinRekha insight",
+  footer,
+  children,
+  className = "",
+}) {
+  return (
+    <section className={`insight-card ${className}`}>
+      <div className="insight-card-head">
+        <span className="insight-sparkle" aria-hidden="true">
+          ✦
+        </span>
+        <div>
+          {eyebrow && <p className="insight-eyebrow">{eyebrow}</p>}
+          {title && <h3>{title}</h3>}
+        </div>
+      </div>
+      <div className="insight-card-body">{children}</div>
+      {footer && <p className="insight-card-footer">{footer}</p>}
+    </section>
+  );
+}
+
+export function RiskTrendChart({ series = [], language = "en" }) {
+  const bn = language === "bn";
+  const w = 320;
+  const h = 110;
+  const padX = 24;
+  const padY = 18;
+  const stepX = (w - padX * 2) / Math.max(1, series.length - 1);
+  const toY = (risk) => h - padY - ((Math.max(0, Math.min(100, risk)) / 100) * (h - padY * 2));
+
+  const pastPts = series
+    .map((pt, i) => (!pt.projected ? `${padX + i * stepX},${toY(pt.risk)}` : null))
+    .filter(Boolean);
+  const lastPastIdx = series.reduce((acc, pt, i) => (!pt.projected ? i : acc), 0);
+  const projPts = series
+    .map((pt, i) =>
+      i >= lastPastIdx ? `${padX + i * stepX},${toY(pt.risk)}` : null,
+    )
+    .filter(Boolean);
+  const floodStartIdx = series.findIndex((pt) => pt.flood);
+
+  return (
+    <div className="risk-trend-box">
+      <div className="risk-trend-head">
+        <InsightBadge>
+          {bn ? "৬ মাসের ঝুঁকির ধারা" : "6-month risk trend"}
+        </InsightBadge>
+        <span className="fine">
+          {bn ? "বর্ষায় ঝুঁকি বাড়ছে" : "Risk rising into the monsoon"}
+        </span>
+      </div>
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="risk-trend-svg"
+        role="img"
+        aria-label={
+          bn
+            ? "গত ৩ মাস ও আগামী ৩ মাসের ঝুঁকির ধারা; বর্ষায় ঝুঁকি বাড়ছে"
+            : "Past 3 months and projected 3 months risk trend; risk rising into the monsoon"
+        }
+      >
+        {floodStartIdx >= 0 && (
+          <rect
+            x={padX + floodStartIdx * stepX - 10}
+            y={8}
+            width={w - (padX + floodStartIdx * stepX) + 4}
+            height={h - 24}
+            rx={6}
+            fill="rgba(217, 119, 6, 0.14)"
+          />
+        )}
+        {pastPts.length > 1 && (
+          <polyline
+            fill="none"
+            stroke="#1c6b83"
+            strokeWidth="2.5"
+            points={pastPts.join(" ")}
+          />
+        )}
+        {projPts.length > 1 && (
+          <polyline
+            fill="none"
+            stroke="#b45309"
+            strokeWidth="2.5"
+            strokeDasharray="5 4"
+            points={projPts.join(" ")}
+          />
+        )}
+        {series.map((pt, i) => {
+          const cx = padX + i * stepX;
+          const cy = toY(pt.risk);
+          return (
+            <g key={pt.monthEn}>
+              <circle
+                cx={cx}
+                cy={cy}
+                r="3.5"
+                fill={pt.projected ? "#b45309" : "#1c6b83"}
+              />
+              <text
+                x={cx}
+                y={h - 3}
+                textAnchor="middle"
+                fontSize="10"
+                fill="#5e5343"
+              >
+                {bn ? pt.monthBn : pt.monthEn}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </div>
   );
 }

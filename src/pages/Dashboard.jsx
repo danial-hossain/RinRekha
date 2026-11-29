@@ -1,26 +1,38 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  activeLoansByBorrower,
   applications,
   bnDigits,
   categories,
   categoryBn,
+  initialRepaymentsByBorrower,
   money,
   scenarios,
   shocks,
   statusBn,
 } from "../data.js";
+import { STAFF } from "../data/people.js";
 import { Badge, Icon, Modal, SafeLine } from "../components.jsx";
 import { BranchPulse } from "../immersive.jsx";
+import {
+  evaluateRepaymentSignals,
+  normalizeRepaymentEntry,
+} from "../lib/repaymentSignals.js";
 const useWords = (language) => (bn, en) => (language === "bn" ? bn : en);
-export function ApplicationQueue({ language = "en" }) {
+export function ApplicationQueue({
+  language = "en",
+  repaymentsByBorrower = initialRepaymentsByBorrower,
+  applicationsList = applications,
+  recentAddedId = null,
+}) {
   const t = useWords(language),
     bn = language === "bn";
   const [search, setSearch] = useState(""),
     [category, setCategory] = useState("All assessments"),
     [quick, setQuick] = useState(null),
     [expanded, setExpanded] = useState(null);
-  const rows = applications.filter(
+  const rows = applicationsList.filter(
     (a) =>
       (category === "All assessments" || a.category === category) &&
       `${a.name} ${a.nameBn} ${a.id} ${a.place} ${a.placeBn}`
@@ -78,27 +90,61 @@ export function ApplicationQueue({ language = "en" }) {
         <span>{t("প্রাথমিক মূল্যায়ন", "Provisional assessment")}</span>
         <span>{t("সংক্ষিপ্ত তথ্য", "Quick view")}</span>
       </div>
-      {rows.map((a) => (
-        <div className="queue-item" key={a.id}>
-          <div className="application-row">
-            <button
-              className="borrower-name"
-              aria-expanded={expanded === a.id}
-              onClick={() => setExpanded(expanded === a.id ? null : a.id)}
-            >
-              <span className="avatar">{a.initials}</span>
-              <span>
-                <b>{name(a)}</b>
-                <small>
-                  {a.id} ·{" "}
-                  {a.lenders === null
-                    ? t("ঋণদাতা অজানা", "Lenders unknown")
-                    : bn
-                      ? `${bnDigits(a.lenders)} জন পরিচিত ঋণদাতা`
-                      : `${a.lenders} known ${a.lenders === 1 ? "lender" : "lenders"}`}
-                </small>
-              </span>
-            </button>
+      {rows.map((a) => {
+        const borrowerHistory = repaymentsByBorrower[a.id] || [];
+        const repaymentSignals = evaluateRepaymentSignals(borrowerHistory);
+        const activeLoan = activeLoansByBorrower[a.id];
+        const isExistingBorrower = Boolean(a.existingBorrower || activeLoan);
+        const last5 = [...borrowerHistory]
+          .map(normalizeRepaymentEntry)
+          .sort((x, y) => (x.dueDate || "").localeCompare(y.dueDate || ""))
+          .slice(-5);
+        const padded5 = [
+          ...Array(Math.max(0, 5 - last5.length)).fill(null),
+          ...last5,
+        ];
+        return (
+          <div
+            className={`queue-item ${recentAddedId === a.id ? "row-added-highlight" : ""}`}
+            key={a.id}
+          >
+            <div className="application-row">
+              <button
+                className="borrower-name"
+                aria-expanded={expanded === a.id}
+                onClick={() => setExpanded(expanded === a.id ? null : a.id)}
+              >
+                <span className="avatar">{a.initials}</span>
+                <span>
+                  <b>
+                    {name(a)}
+                    <span
+                      className={`applicant-type-tag ${isExistingBorrower ? "existing" : "new"}`}
+                    >
+                      {isExistingBorrower
+                        ? t("বিদ্যমান ঋণগ্রহীতা", "Existing borrower")
+                        : t("নতুন আবেদনকারী", "New applicant")}
+                    </span>
+                    {repaymentSignals.hasWarning && (
+                      <span className="repayment-warning-badge">
+                        <span
+                          className={`signal-dot ${repaymentSignals.highestSeverity}`}
+                          aria-hidden="true"
+                        />
+                        {t("কিস্তি সতর্কতা", "Repayment warning")}
+                      </span>
+                    )}
+                  </b>
+                  <small>
+                    {a.id} ·{" "}
+                    {a.lenders === null
+                      ? t("ঋণদাতা অজানা", "Lenders unknown")
+                      : bn
+                        ? `${bnDigits(a.lenders)} জন পরিচিত ঋণদাতা`
+                        : `${a.lenders} known ${a.lenders === 1 ? "lender" : "lenders"}`}
+                  </small>
+                </span>
+              </button>
             <div className="request-amount">
               {money(a.amount, language)}
               <small>{status(a.status)}</small>
@@ -122,6 +168,38 @@ export function ApplicationQueue({ language = "en" }) {
               {t("বিস্তারিত দেখুন", "View details")}
             </button>
           </div>
+          {isExistingBorrower && activeLoan && (
+            <div className="existing-borrower-strip">
+              <span>
+                {t("বিদ্যমান ঋণগ্রহীতা", "Existing borrower")} ·{" "}
+                {t("চলতি ঋণ", "current loan")}:{" "}
+                <b>{money(activeLoan.amount, language)}</b>,{" "}
+                {t("পরিশোধ", "repayment")}:
+              </span>
+              <span className="rep-squares" aria-hidden="true">
+                {padded5.map((entry, idx) => (
+                  <span
+                    key={entry ? entry.id : `empty-${idx}`}
+                    className={`rep-sq ${entry ? entry.status : "empty"}`}
+                  />
+                ))}
+              </span>
+              <span className="fine">
+                {repaymentSignals.hasWarning
+                  ? t(
+                      "সাম্প্রতিক কিস্তির সংকেত: বিলম্ব বাড়ছে, শেষ কিস্তি আংশিক",
+                      "Recent repayment signals: delays rising, last instalment partial",
+                    )
+                  : t(
+                      "শেষ ৫টি কিস্তিই সময়মতো পরিশোধিত",
+                      "All last 5 instalments on time",
+                    )}
+              </span>
+              <Link className="text-link" to={`/officer/collect/${a.id}`}>
+                {t("কিস্তির ইতিহাস দেখুন", "View repayment history")}
+              </Link>
+            </div>
+          )}
           {expanded === a.id && (
             <div className="expanded-row">
               <p>{bn ? a.noteBn : a.note}</p>
@@ -135,7 +213,8 @@ export function ApplicationQueue({ language = "en" }) {
             </div>
           )}
         </div>
-      ))}
+        );
+      })}
       {!rows.length && (
         <p className="empty-state" role="status">
           {t(
@@ -222,7 +301,9 @@ export function ApplicationQueue({ language = "en" }) {
               )}
             </p>
           )}
-          {quick.id === "RB-2041" ? (
+          {quick.id === "RB-2041" ||
+          quick.id === "RB-2063" ||
+          quick.incomeEvidenceSummary?.hasEvidence ? (
             <Link
               className="button primary full"
               to={`/result/${quick.id}`}
@@ -287,6 +368,11 @@ export default function Dashboard({
   listOnly = false,
   hardship,
   language = "en",
+  repaymentsByBorrower = initialRepaymentsByBorrower,
+  applicationsList = applications,
+  earlyHardshipCases = [],
+  otherLoanPressureIds = [],
+  recentAddedId = null,
 }) {
   const t = useWords(language),
     bn = language === "bn";
@@ -299,7 +385,9 @@ export default function Dashboard({
           {t("কর্মকর্তার কর্মক্ষেত্র", "Officer workspace")}
         </span>
         <span>
-          {t("নমুনা দিন · ২৮ নভেম্বর ২০২৬", "Sample day · 28 November 2026")}
+          {t("নমুনা দিন · ৩০ নভেম্বর ২০২৬", "Sample day · 30 November 2026")}
+          {" · "}
+          {t("কাল্পনিক নমুনা তথ্য", "Fictional sample data")}
         </span>
       </div>
       <header className="page-heading">
@@ -307,7 +395,7 @@ export default function Dashboard({
           <p className="eyebrow">
             {listOnly
               ? t("আবেদনের তালিকা", "Application queue")
-              : t("শুভ সকাল, রফিকুল", "Good morning, Rafiqul")}
+              : t(`শুভ সকাল, ${STAFF.officer.firstNameBn}`, `Good morning, ${STAFF.officer.firstName}`)}
           </p>
           <h1>
             {listOnly ? (
@@ -353,11 +441,20 @@ export default function Dashboard({
             )}
           </p>
         </div>
-        <Link className="button secondary" to="/assess">
+        <Link
+          className={listOnly ? "button primary" : "button secondary"}
+          to="/applications/new"
+        >
           <Icon name="plus" size={18} />
           {t("নতুন মূল্যায়ন", "New assessment")}
         </Link>
       </header>
+      {recentAddedId && (
+        <div className="repayments-toast" role="status" aria-live="polite">
+          <Icon name="check" size={18} />
+          <span>{t("আবেদনের তালিকায় যোগ হয়েছে", "Added to applications")}</span>
+        </div>
+      )}
       <BranchPulse hardship={hardship} language={language} />
       {!listOnly && (
         <section className="priority-panel">
@@ -471,13 +568,23 @@ export default function Dashboard({
           </div>
         </div>
       )}
-      <details className="hardship-preview">
+      <details className="hardship-preview" open={earlyHardshipCases.length > 0}>
         <summary>
           {t(
-            "নমুনা কঠিন সময়ের ইনবক্স · ১টি পূর্বনির্ধারিত অনুরোধ",
-            "Sample hardship inbox · 1 predefined request",
+            `নমুনা কঠিন সময়ের ইনবক্স · ${bnDigits(1 + earlyHardshipCases.length)}টি অনুরোধ`,
+            `Sample hardship inbox · ${1 + earlyHardshipCases.length} request${earlyHardshipCases.length > 0 ? "s" : ""}`,
           )}
         </summary>
+        {earlyHardshipCases.map((item) => (
+          <p key={item.id}>
+            <span className="repayment-warning-badge">
+              {t("ঋণগ্রহীতা আগেভাগেই জানিয়েছেন", "Raised early by borrower")}
+            </span>{" "}
+            {bn ? item.borrowerNameBn : item.borrowerName} ({item.borrowerId}) ·{" "}
+            {item.reason} · {item.expectedDate}
+            {item.note ? ` · ${item.note}` : ""}
+          </p>
+        ))}
         <p>
           {t(
             "রহিমা বেগম · আয় কমে গেছে · কর্মকর্তার পর্যালোচনা বাকি। ঋণ পুনর্বিন্যাস ও প্রাতিষ্ঠানিক সহায়তা বিবেচনা করুন। সহায়তা নিশ্চিত নয়।",
@@ -485,7 +592,23 @@ export default function Dashboard({
           )}
         </p>
       </details>
-      <ApplicationQueue language={language} />
+      {otherLoanPressureIds.length > 0 && (
+        <div className="notice" role="status">
+          <Icon name="info" />
+          <p>
+            {t(
+              `অন্য ঋণের চাপ চিহ্নিত: ${otherLoanPressureIds.join(", ")} — পুরোনো ঋণ শোধ করতে নতুন ঋণ এড়িয়ে চলুন।`,
+              `Pressure from other loans flagged: ${otherLoanPressureIds.join(", ")} — avoid new loans to repay old ones.`,
+            )}
+          </p>
+        </div>
+      )}
+      <ApplicationQueue
+        language={language}
+        repaymentsByBorrower={repaymentsByBorrower}
+        applicationsList={applicationsList}
+        recentAddedId={recentAddedId}
+      />
     </div>
   );
 }

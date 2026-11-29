@@ -1,4 +1,4 @@
-﻿import React, { act } from "react";
+import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { test, beforeEach, afterEach } from "node:test";
@@ -12,7 +12,35 @@ import {
   studioScenarios,
   incomeAllocation,
   applications,
+  initialRepaymentsByBorrower,
 } from "../src/data.js";
+import {
+  applyPaymentWithArrears,
+  classifyRepaymentStatus,
+  computeDaysLate,
+  computeTotalArrears,
+  evaluateRepaymentSignals,
+  evaluateWatchPeriod,
+} from "../src/lib/repaymentSignals.js";
+import { computeAssessment } from "../src/lib/assessmentRules.js";
+import {
+  computeRestructuringOptions,
+  getApprovalRole,
+  suggestDifficulty,
+} from "../src/lib/restructuringRules.js";
+import {
+  buildMeetingBrief,
+  classifyBorrowerAttention,
+  computeCollectionForecast,
+} from "../src/lib/collectionInsights.js";
+import {
+  buildFloodWatchAlert,
+  buildFocusForToday,
+  buildRepaymentHealth,
+  buildSafeLineDistribution,
+  buildTodaysPlan,
+} from "../src/lib/workspaceInsights.js";
+import { PEOPLE, STAFF } from "../src/data/people.js";
 
 let root;
 const container = document.getElementById("test-root");
@@ -32,8 +60,9 @@ test("borrower page imports its layout and uses the full-width shell and fixed n
     );
     assert.equal(shell.maxWidth, "1280px");
     assert.equal(
-      window.getComputedStyle(container.querySelector(".borrower-primary"))
-        .display,
+      window.getComputedStyle(
+        container.querySelector(".borrower-stressed-hero, .borrower-primary"),
+      ).display,
       "flex",
     );
     assert.equal(
@@ -156,7 +185,7 @@ test("every public route renders its intended screen and the persistent notice",
     ["/applications", "Every application."],
     ["/assess", "See the whole household."],
     ["/result/RB-2041", "Understanding Rahima"],
-    ["/how", "A fuller picture."],
+    ["/how", "How RinRekha works"],
     ["/borrower", "আজ আপনাকে"],
     ["/borrower/apply", "আপনি কত টাকা"],
     ["/borrower/safe-line", "আমার ঋণরেখা"],
@@ -188,9 +217,16 @@ test("every public route renders its intended screen and the persistent notice",
 test("application search, neutral missing data filter, expandable rows and quick view work", async () => {
   await render("/applications");
   assert.equal(container.querySelectorAll(".application-row").length, 8);
+  assert.ok(text().includes("Existing borrower"));
+  assert.ok(text().includes("New applicant"));
+  assert.ok(
+    text().includes("Recent repayment signals: delays rising, last instalment partial"),
+  );
+  assert.ok(text().includes("All last 5 instalments on time"));
+  assert.ok(text().includes("View repayment history"));
   await change(
     container.querySelector('[aria-label="Search sample applications"]'),
-    "Nasima",
+    "Monira",
   );
   assert.equal(container.querySelectorAll(".application-row").length, 1);
   assert.ok(text().includes("Information needed"));
@@ -406,6 +442,18 @@ test("static prototype source contains no data persistence, live integrations or
     "src/pages/NewAssessment.jsx",
     "src/pages/Result.jsx",
     "src/pages/HowItWorks.jsx",
+    "src/pages/Repayments.jsx",
+    "src/pages/CollectInstalment.jsx",
+    "src/pages/FollowUpCase.jsx",
+    "src/pages/Workspace.jsx",
+    "src/pages/HardshipInbox.jsx",
+    "src/pages/ManagerApprovals.jsx",
+    "src/data/people.js",
+    "src/lib/repaymentSignals.js",
+    "src/lib/assessmentRules.js",
+    "src/lib/restructuringRules.js",
+    "src/lib/collectionInsights.js",
+    "src/lib/workspaceInsights.js",
   ]) {
     const source = readFileSync(path, "utf8");
     assert.ok(!/\?{3}|\uFFFD/.test(source), `${path}: Unicode integrity`);
@@ -416,4 +464,834 @@ test("static prototype source contains no data persistence, live integrations or
       `${path}: frontend-only state`,
     );
   }
+});
+
+test("repaymentSignals pure logic detects late, partial, missed, and increasing lateness", () => {
+  assert.equal(computeDaysLate("2026-10-10", "2026-10-10"), 0);
+  assert.equal(computeDaysLate("2026-10-10", "2026-10-15"), 5);
+  assert.equal(
+    classifyRepaymentStatus({
+      dueDate: "2026-10-10",
+      paidDate: "2026-10-10",
+      scheduled: 3333,
+      paid: 3333,
+    }),
+    "on_time",
+  );
+  assert.equal(
+    classifyRepaymentStatus({
+      dueDate: "2026-10-10",
+      paidDate: "2026-10-12",
+      scheduled: 3333,
+      paid: 2000,
+    }),
+    "partial",
+  );
+  assert.equal(
+    classifyRepaymentStatus({
+      dueDate: "2026-10-10",
+      paidDate: "",
+      scheduled: 3333,
+      paid: 0,
+    }),
+    "missed",
+  );
+
+  const rahimaReport = evaluateRepaymentSignals(
+    initialRepaymentsByBorrower["RB-2041"],
+  );
+  assert.equal(rahimaReport.hasWarning, true);
+  assert.ok(rahimaReport.signals.some((s) => s.id === "late_3_of_4"));
+  assert.ok(rahimaReport.signals.some((s) => s.id === "partial_last_3"));
+  assert.ok(rahimaReport.signals.some((s) => s.id === "increasing_lateness"));
+
+  const rokeyaReport = evaluateRepaymentSignals(
+    initialRepaymentsByBorrower["RB-2072"],
+  );
+  assert.equal(rokeyaReport.highestSeverity, "red");
+  assert.ok(rokeyaReport.signals.some((s) => s.id === "missed_any"));
+
+  const karimReport = evaluateRepaymentSignals(
+    initialRepaymentsByBorrower["RB-2063"],
+  );
+  assert.equal(karimReport.hasWarning, false);
+  assert.equal(karimReport.signals.length, 0);
+});
+
+test("repayment entry route redirects to collect instalment and borrower view validates, saves on-time payment, translates to Bangla, and dashboard shows warning badge", async () => {
+  await render("/officer/repayments");
+  assert.ok(text().includes("Today's collection"));
+
+  await click(
+    [...container.querySelectorAll("tbody tr")].find((r) =>
+      r.textContent.includes("Rahima Begum"),
+    ),
+  );
+  assert.ok(text().includes("Active loan"));
+  assert.ok(text().includes("Tk 30,000"));
+  assert.ok(text().includes("Tk 580"));
+  assert.ok(text().includes("3 or more late payments in the last 4 instalments"));
+
+  // Inline validation for empty amount and future paid date
+  await change(container.querySelector("#collect-date"), "2099-01-01");
+  await submit();
+  assert.ok(text().includes("Date paid cannot be in the future."));
+  assert.ok(text().includes("Enter an amount paid greater than 0."));
+
+  // Valid on-time payment
+  await change(container.querySelector("#collect-due-date"), "2026-11-29");
+  await change(container.querySelector("#collect-date"), "2026-11-29");
+  await change(container.querySelector("#collect-amount"), "580");
+  await submit();
+  assert.ok(text().includes("Repayment saved"));
+  assert.ok(text().includes("Digital passbook updated (simulated)"));
+
+  // Switch to Bangla and verify translations
+  await change(container.querySelector('[aria-label="Language / ভাষা"]'), "bn");
+  assert.ok(text().includes("রহিমা বেগম"));
+  assert.ok(text().includes("সক্রিয় ঋণ"));
+
+  // Navigate to Applications via nav link while in Bangla mode and verify Bangla warning badge
+  const appsLink = [...container.querySelectorAll("nav a")].find((a) =>
+    a.textContent.includes("আবেদনসমূহ"),
+  );
+  assert.ok(appsLink);
+  await click(appsLink);
+  assert.ok(text().includes("কিস্তি সতর্কতা"));
+
+  // Switch back to English and verify English warning badge
+  await change(container.querySelector('[aria-label="Language / ভাষা"]'), "en");
+  assert.ok(text().includes("Repayment warning"));
+});
+
+test("collect instalment flow handles meeting brief, forecast, View/Collect labels, partial hint, receipt, and EOD summary", async () => {
+  await render("/officer/collect");
+  assert.ok(text().includes("Fictional sample data · simulated identification"));
+  assert.ok(text().includes("RinRekha expects ≈"));
+  assert.ok(text().includes("Meeting brief from RinRekha"));
+  assert.ok(text().includes("Talk to Rahima Begum before collecting."));
+  assert.ok(text().includes("Need a talk"));
+  assert.ok(text().includes("View"));
+  assert.ok(text().includes("Collect"));
+
+  // Test Remind action -> simulated toast
+  await click(findButton("Remind"));
+  assert.ok(text().includes("Reminder queued (simulated)"));
+
+  // Test See group filter -> shows flood-affected filter bar, hides member counter, and × clears it
+  await click(findButton("See group"));
+  assert.ok(text().includes("flood-affected members · Show all 8"));
+  assert.ok(!text().includes("3 members"));
+  await click(container.querySelector(".clear-filter-btn"));
+  assert.ok(text().includes("8 members"));
+
+  // Test filter chips
+  await click(findButton("Needs a talk"));
+  assert.ok(text().includes("Rahima Begum"));
+  await click(findButton("All"));
+
+  // Verify new table columns
+  assert.ok(text().includes("Last 5 repayments"));
+  assert.ok(text().includes("RinRekha signal"));
+  assert.ok(text().includes("Suggested next step"));
+
+  // Photo consent No -> returns to options
+  await click(
+    [...container.querySelectorAll("button")].find((b) =>
+      b.textContent.includes("Verify with photo"),
+    ),
+  );
+  assert.ok(text().includes("Has the borrower agreed to photo verification?"));
+  await click(findButton("No"));
+  assert.ok(!text().includes("Has the borrower agreed to photo verification?"));
+
+  // Click Shahana Akter's row -> partial amount -> amber hint -> Paid in full -> save -> Back to today's list
+  await click(
+    [...container.querySelectorAll("tbody tr")].find((r) =>
+      r.textContent.includes("Shahana Akter"),
+    ),
+  );
+  assert.ok(text().includes("Remaining balance"));
+  await change(container.querySelector("#collect-amount"), "200");
+  assert.ok(text().includes("Partial payment"));
+  await click(findButton("Paid in full"));
+  await submit();
+  assert.ok(text().includes("Repayment saved"));
+  assert.ok(text().includes("Digital passbook updated (simulated)"));
+
+  await click(container.querySelector(".collect-receipt-card a"));
+
+  // End of day summary marks remaining pending rows with Follow up links
+  await click(findButton("End of day summary"));
+  assert.ok(text().includes("Follow up"));
+});
+
+test("borrower portal loans page shows digital passbook QR and recent entries", async () => {
+  await render("/borrower/loans");
+  assert.ok(text().includes("এই QR কর্মকর্তাকে দেখান"));
+  assert.ok(text().includes("RB-2041"));
+  assert.ok(text().includes("৳৩০,০০০"));
+  await change(container.querySelector('[aria-label="Language / ভাষা"]'), "en");
+  assert.ok(text().includes("Show this QR to your loan officer"));
+  assert.ok(text().includes("Remaining balance"));
+});
+
+test("assessmentRules computes Productive, Stretched, Distress-driven, and Insufficient Data", () => {
+  const missing = computeAssessment({ income: "", expenses: "12000", amount: "20000" }, []);
+  assert.equal(missing.category, "Insufficient Data");
+
+  const productive = computeAssessment(
+    { income: "30000", expenses: "12000", buffer: "2000", amount: "24000", months: "12" },
+    [{ monthly: "2000", balance: "10000", purpose: "Shop" }],
+  );
+  assert.equal(productive.category, "Productive");
+
+  const distress = computeAssessment(
+    { income: "25000", expenses: "12000", buffer: "2000", amount: "40000", months: "12" },
+    [
+      { monthly: "3000", balance: "10000", purpose: "Shop" },
+      { monthly: "3500", balance: "10000", purpose: "Repay another loan" },
+      { monthly: "3500", balance: "10000", purpose: "Family" },
+    ],
+  );
+  assert.equal(distress.category, "Distress-driven");
+});
+
+test("new assessment shows live preview during steps 2-4, runs assessment, updates on shocks, and adds to queue", async () => {
+  await render("/assess");
+  await change(container.querySelector("input"), "Walk-in Nadia");
+  await submit(); // -> Step 2 (Income and Expenses)
+  assert.ok(text().includes("Live preview"));
+
+  // Clear income -> Insufficient data
+  const incomeInput = [...container.querySelectorAll("label")].find((l) =>
+    l.textContent.includes("Average net income"),
+  ).querySelector("input");
+  await change(incomeInput, "");
+  assert.ok(text().includes("Insufficient data"));
+
+  // Restore income to 32000
+  await change(incomeInput, "32000");
+  assert.ok(!text().includes("Enter income, essential expenses"));
+
+  await submit(); // -> Step 3
+  await submit(); // -> Step 4
+  await submit(); // -> Step 5 (Review)
+  await click(container.querySelector('input[type="checkbox"]'));
+  await submit(); // -> Run assessment loading sequence
+  assert.ok(text().includes("Combining all loans…"));
+
+  // Wait for 4-step sequence (~2s) to finish
+  for (let i = 0; i < 5; i++) {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 550));
+    });
+  }
+  assert.ok(text().includes("4 lenders found") || text().includes("Provisional rule-based preview"));
+
+  assert.ok(text().includes("Provisional rule-based preview"));
+  assert.ok(text().includes("Why this result"));
+  assert.ok(text().includes("Middle option"));
+
+  // Click Flood shock button
+  await click(
+    [...container.querySelectorAll("button")].find((b) =>
+      b.textContent.includes("Flood"),
+    ),
+  );
+  assert.ok(text().includes("Stress test applied: Flood"));
+
+  // Verify breadcrumbs & Back to applications link, and Add to queue redirects to #/applications with toast + highlight
+  assert.ok(text().includes("Applications / New assessment"));
+  assert.ok(text().includes("Back to applications"));
+  assert.ok(
+    ![...container.querySelectorAll("nav a")].some((a) =>
+      a.textContent.includes("New Assessment"),
+    ),
+  );
+  await click(findButton("Add to queue"));
+  assert.ok(text().includes("Added to applications"));
+  assert.ok(text().includes("Walk-in Nadia"));
+  assert.ok(container.querySelector(".row-added-highlight"));
+});
+
+test("restructuringRules suggests difficulty and computes 4 principal-only options", () => {
+  assert.equal(suggestDifficulty("illness"), "temporary");
+  assert.equal(suggestDifficulty("business_loss"), "long_term");
+  const opts = computeRestructuringOptions({
+    remainingBalance: 18500,
+    scheduledInstalment: 2500,
+    availableCapacity: 1500,
+  });
+  assert.equal(opts.length, 4);
+  assert.equal(opts[0].id, "keep");
+  assert.equal(opts[0].withinSafeLine, false);
+  assert.equal(opts[1].id, "extend");
+  assert.equal(opts[1].withinSafeLine, true);
+
+  assert.equal(getApprovalRole("watch", "temporary").role, "field_officer");
+  assert.equal(getApprovalRole("extend", "long_term").role, "branch_manager");
+  assert.equal(
+    getApprovalRole("savings_adjust", "temporary").role,
+    "area_management",
+  );
+
+  // Arrears applied first & watch period evaluation
+  const afterArrears = applyPaymentWithArrears(
+    [
+      {
+        id: "p1",
+        dueDate: "2026-10-10",
+        paidDate: "2026-10-10",
+        scheduled: 2500,
+        paid: 1500,
+        daysLate: 0,
+        status: "partial",
+      },
+    ],
+    {
+      id: "p2",
+      dueDate: "2026-11-10",
+      paidDate: "2026-11-10",
+      scheduled: 2500,
+      paid: 2500,
+    },
+  );
+  assert.equal(computeTotalArrears(afterArrears), 1000);
+  assert.equal(
+    evaluateWatchPeriod(0, [
+      { status: "on_time" },
+      { status: "on_time" },
+    ]),
+    "resolved",
+  );
+  assert.equal(
+    evaluateWatchPeriod(0, [{ status: "late" }]),
+    "escalate",
+  );
+});
+
+test("EOD summary distinguishes Absent vs Couldn't pay, follow-up case approves plan, and Borrower SOS shows it", async () => {
+  await render("/officer/collect");
+  await click(findButton("End of day summary"));
+  assert.ok(text().includes("Absent"));
+  assert.ok(text().includes("Couldn't pay"));
+
+  // Click Follow up on Rahima Begum (RB-2041)
+  const rahimaLink = [...container.querySelectorAll(".eod-followup-row a")].find(
+    (a) => a.getAttribute("href")?.includes("RB-2041"),
+  );
+  assert.ok(rahimaLink);
+  await click(rahimaLink);
+
+  assert.ok(text().includes("Proposal support only."));
+  assert.ok(text().includes("Arrears"));
+  assert.ok(text().includes("Suggested — officer decides"));
+  assert.ok(text().includes("Monitor for the next 2–3 instalments"));
+  assert.ok(text().includes("No pressure, threats or public shaming"));
+  assert.ok(text().includes("A longer term may increase total service charges."));
+
+  // Pressure from other loans counselling
+  await click(
+    [...container.querySelectorAll('[role="radio"]')].find((b) =>
+      b.textContent.includes("Pressure from other loans"),
+    ),
+  );
+  assert.ok(
+    text().includes("Discuss total debt; avoid new loans to repay old ones"),
+  );
+
+  // Switch to No current capacity -> shows Refer to management review
+  await click(
+    [...container.querySelectorAll('[role="radio"]')].find((b) =>
+      b.textContent.includes("No current capacity"),
+    ),
+  );
+  assert.ok(text().includes("Refer to management review"));
+
+  // Switch back to Long-term, tick verbal consent, send proposal, and approve
+  await click(
+    [...container.querySelectorAll('[role="radio"]')].find((b) =>
+      b.textContent.includes("Long-term"),
+    ),
+  );
+  await click(container.querySelector('input[type="checkbox"]'));
+  await click(findButton("Send for approval"));
+  assert.ok(text().includes("Sent for manager approval"));
+
+  // Inline Mark approved (demo) approves and writes audit log with Shirin Sultana
+  await click(findButton("Mark approved (demo)"));
+  assert.ok(text().includes("Approved by branch manager · 2026-11-30"));
+  assert.ok(text().includes("Shirin Sultana"));
+
+  // Switch demo role to Borrower Portal and visit /borrower/sos
+  await change(
+    container.querySelector('[aria-label="Demonstration role, no access control"]'),
+    "borrower",
+  );
+  const sosLink = [...container.querySelectorAll("nav a")].find((a) =>
+    a.getAttribute("href")?.includes("/borrower/sos"),
+  );
+  await click(sosLink);
+  assert.ok(text().includes("অনুমোদিত নতুন কিস্তির পরিকল্পনা"));
+  assert.ok(text().includes("রাজি আছি"));
+
+  // Early difficulty notice on Borrower Portal -> Officer Hardship inbox
+  await click(findButton("আগামী কিস্তি দিতে সমস্যা হতে পারে"));
+  await click(findButton("তথ্য পাঠান"));
+  assert.ok(text().includes("কর্মকর্তার ইনবক্সে"));
+
+  await change(
+    container.querySelector('[aria-label="Demonstration role, no access control"]'),
+    "officer",
+  );
+  assert.ok(text().includes("Raised early by borrower"));
+});
+
+test("collectionInsights pure functions compute attention, forecast, and 3-item meeting brief", async () => {
+  assert.equal(
+    classifyBorrowerAttention(initialRepaymentsByBorrower["RB-2041"]).level,
+    "high",
+  );
+  assert.equal(
+    classifyBorrowerAttention(initialRepaymentsByBorrower["RB-2063"]).level,
+    "on_track",
+  );
+
+  const forecast = computeCollectionForecast(
+    [
+      { id: "RB-2041", scheduled: 2500, paidToday: 0, status: "pending" },
+      { id: "RB-2063", scheduled: 2500, paidToday: 2500, status: "paid" },
+    ],
+    initialRepaymentsByBorrower,
+  );
+  assert.equal(forecast.collectedPct, 50);
+  // 2500 + 2500 * 0.3 = 3250 -> rounded to nearest 100 = 3300
+  assert.equal(forecast.expectedByEnd, 3300);
+
+  const brief = buildMeetingBrief(
+    [
+      { id: "RB-2041", name: "Rahima Begum", nameBn: "রহিমা বেগম", scheduled: 2500, paidToday: 0, status: "pending" },
+      { id: "RB-2057", name: "Shahana Akter", nameBn: "শাহানা আক্তার", scheduled: 2083, paidToday: 0, status: "pending" },
+      { id: "RB-2072", name: "Rokeya Sarkar", nameBn: "রোকেয়া সরকার", scheduled: 2917, paidToday: 1500, status: "partial" },
+      { id: "RB-2079", name: "Jahid Sheikh", nameBn: "জাহিদ শেখ", scheduled: 1800, paidToday: 0, status: "pending" },
+    ],
+    initialRepaymentsByBorrower,
+    applications,
+  );
+  assert.equal(brief.length, 3);
+  assert.equal(brief[0].actionType, "open_case");
+  assert.equal(brief[1].actionType, "see_group");
+  assert.equal(brief[2].actionType, "remind");
+  assert.equal(brief[2].targetId, "RB-2079");
+  // Verify Rahima and Karim are the only overlap between Applications and Collect
+  await render("/result/RB-2041");
+  assert.ok(text().includes("Existing borrower · current loan: Tk 30,000"));
+  assert.ok(
+    text().includes("Recent repayment signals: delays rising, last instalment partial"),
+  );
+  assert.ok(text().includes("View repayment history"));
+});
+
+test("workspaceInsights and Workspace page render Tanvir greeting, flood watch, plan, focus, and 3 bottom cards without applications table", async () => {
+  const focus = buildFocusForToday({
+    applicationsList: applications,
+    dueList: [],
+    repaymentsByBorrower: initialRepaymentsByBorrower,
+  });
+  assert.equal(focus.items.length, 3);
+  assert.equal(focus.totalHouseholds, 27);
+  assert.equal(focus.items[0].id, "RB-2041");
+  assert.ok(focus.items[0].reasonEn.includes("Delays grew from 2 to 7 days"));
+
+  const dist = buildSafeLineDistribution();
+  assert.equal(dist.comfortable, 18);
+  assert.equal(dist.close, 6);
+  assert.equal(dist.over, 3);
+  assert.equal(buildRepaymentHealth().currentPct, 88);
+  assert.equal(buildRepaymentHealth().delta, -3);
+  assert.ok(buildFloodWatchAlert(applications, []).affectedCount >= 1);
+  assert.equal(buildTodaysPlan({ dueList: [], repaymentsByBorrower: {}, applicationsList: applications }).length, 5);
+
+  await render("/workspace");
+  assert.ok(text().includes("Good morning, Tanvir"));
+  assert.ok(text().includes("3 of 27 households"));
+  assert.ok(text().includes("88%"));
+  assert.ok(text().includes("−3 pts"));
+  assert.ok(text().includes("Flood watch"));
+  assert.ok(text().includes("Today's plan"));
+  assert.ok(text().includes("Focus for today"));
+  assert.ok(text().includes("Repayment health"));
+  assert.ok(text().includes("Households near the safe line"));
+  assert.ok(text().includes("Waiting for you"));
+  assert.equal(container.querySelectorAll(".application-row").length, 0);
+
+  // Dismiss flood watch
+  await click(container.querySelector('[aria-label="Dismiss flood watch"]'));
+  assert.ok(!text().includes("Flood watch"));
+
+  // Navigate to Hardship inbox
+  await click(
+    [...container.querySelectorAll("a")].find((a) =>
+      a.textContent.includes("Hardship inbox"),
+    ),
+  );
+  assert.ok(text().includes("Hardship & follow-up inbox"));
+  assert.ok(text().includes("Shahana Akter"));
+
+  // Navigate to Padma Centre via Collect?centre=padma
+  await click(
+    [...container.querySelectorAll("a")].find((a) =>
+      a.textContent.includes("Back to workspace"),
+    ),
+  );
+  await click(
+    [...container.querySelectorAll("a")].find((a) =>
+      a.textContent.includes("View schedule"),
+    ),
+  );
+  assert.ok(text().includes("Padma Centre · Group B"));
+});
+
+test("people registry has strictly unique first names and surnames across all borrowers and staff", () => {
+  const all = [...Object.values(PEOPLE), ...Object.values(STAFF)];
+  const firstNames = new Set();
+  const surnames = new Set();
+  for (const person of all) {
+    const parts = person.name.trim().split(/\s+/);
+    const first = parts[0];
+    const last = parts[parts.length - 1];
+    assert.ok(!firstNames.has(first), `Duplicate first name: ${first}`);
+    assert.ok(!surnames.has(last), `Duplicate surname: ${last}`);
+    firstNames.add(first);
+    surnames.add(last);
+  }
+});
+
+test("How It Works page renders all 7 judge sections and translates to Bangla", async () => {
+  await render("/how");
+  assert.ok(text().includes("How RinRekha works"));
+  assert.ok(text().includes("The borrower journey"));
+  assert.ok(text().includes("The safe line"));
+  assert.ok(text().includes("Where AI helps"));
+  assert.ok(text().includes("Data we use"));
+  assert.ok(text().includes("Safeguards"));
+  assert.ok(text().includes("Limits we are honest about"));
+  assert.ok(text().includes("Home Credit Default Risk"));
+
+  await change(container.querySelector('[aria-label="Language / ভাষা"]'), "bn");
+  assert.ok(text().includes("ঋণরেখা কীভাবে কাজ করে"));
+  assert.ok(text().includes("নিরাপদ সীমা"));
+});
+
+test("Borrower Safe Line and Offers pages show updated Bangla copy and 4 offer cards", async () => {
+  await render("/borrower/safe-line");
+  assert.ok(
+    text().includes("নতুন ঋণের জন্য মাসে আনুমানিক ৳২,০০০ কিস্তি দিতে পারবেন"),
+  );
+  assert.ok(text().includes("(চলতি কিস্তি ৳৯,০০০ দেওয়ার পরে)"));
+  assert.ok(text().includes("১২ মাসে সর্বোচ্চ নিরাপদ ঋণ ≈ ৳২৪,০০০"));
+  assert.ok(text().includes("আপনার আবেদন"));
+  assert.ok(text().includes("৳৪০,০০০ · ১২ মাস"));
+  assert.ok(text().includes("মাঝামাঝি"));
+  assert.ok(text().includes("৳৩০,০০০ · ১৮ মাস"));
+
+  await click(
+    [...container.querySelectorAll("a")].find(
+      (a) => a.getAttribute("href") === "/borrower/journey",
+    ),
+  );
+  assert.ok(text().includes("আপনার আবেদন"));
+  assert.ok(text().includes("তানভীর হাসান"));
+  assert.ok(text().includes("এখনো সিদ্ধান্ত হয়নি"));
+  assert.ok(text().includes("ডেমো নিয়ন্ত্রণ · শুধু ডেমোর জন্য"));
+  assert.ok(!text().includes("প্রস্তাবিত বিকল্প"));
+  const demoDetails = container.querySelector(".demo-controls-details");
+  assert.ok(demoDetails && !demoDetails.open);
+});
+
+test("Borrower Offers page shows 4 offer cards with benefits, trade-offs, and officer discussion note", async () => {
+  await render("/borrower/offers");
+  assert.ok(text().includes("মাঝামাঝি"));
+  assert.ok(text().includes("কিস্তি পেছানো, মৌসুমি কিস্তি, আগের ঋণ গোছানো"));
+});
+
+test("fairness guard: shock exposure never upgrades class to Distress-driven and fairness note is visible", async () => {
+  const baseline = computeAssessment(
+    { income: "30000", expenses: "12000", buffer: "2000", amount: "24000", months: "12" },
+    [
+      { monthly: "1500", balance: "10000", purpose: "Shop" },
+      { monthly: "1500", balance: "10000", purpose: "Tailoring" },
+      { monthly: "1500", balance: "10000", purpose: "Seeds" },
+    ],
+    null,
+    null,
+  );
+  assert.equal(baseline.category, "Productive");
+
+  const withFlood = computeAssessment(
+    { income: "30000", expenses: "12000", buffer: "2000", amount: "24000", months: "12" },
+    [
+      { monthly: "1500", balance: "10000", purpose: "Shop" },
+      { monthly: "1500", balance: "10000", purpose: "Tailoring" },
+      { monthly: "1500", balance: "10000", purpose: "Seeds" },
+    ],
+    null,
+    { id: "flood", en: "Flood", bn: "বন্যা", cut: 0.4, extra: 0 },
+  );
+  assert.equal(withFlood.category, "Productive");
+
+  await render("/result/RB-2041");
+  assert.ok(
+    text().includes(
+      "Climate and disaster risk never cause rejection. They only change terms (amount, tenure, grace).",
+    ),
+  );
+  assert.ok(text().includes("Instalments take 49% of household income"));
+});
+
+test("offline mode on Collect instalment queues sync and clears on reconnect", async () => {
+  await render("/officer/collect");
+  assert.ok(text().includes("Field officers can keep working without network."));
+  await click(findButton("Online"));
+  assert.ok(text().includes("Offline · demo"));
+
+  await click(
+    [...container.querySelectorAll("tbody tr")].find((r) =>
+      r.textContent.includes("Shahana Akter"),
+    ),
+  );
+  await click(findButton("Paid in full"));
+  await submit();
+  assert.ok(text().includes("Saved on this phone · will sync"));
+  assert.ok(text().includes("Pending sync: 1"));
+
+  await click(findButton("Offline · demo"));
+  assert.ok(text().includes("1 entry synced"));
+});
+
+test("seasonal income toggle in New Assessment uses leanest month and shows DTI chip", async () => {
+  await render("/applications/new");
+  await submit(); // -> Step 2 (Income and Expenses)
+  const seasonalToggle = container.querySelector(
+    '.seasonal-income-box input[type="checkbox"]',
+  );
+  assert.ok(seasonalToggle);
+  await click(seasonalToggle);
+  assert.ok(text().includes("Based on the leanest month"));
+  assert.ok(text().includes("Instalments take"));
+});
+
+test("borrower income evidence updates Monira Khatun status, officer Result, Workspace, and How It Works", async () => {
+  await render("/borrower/evidence");
+  assert.ok(text().includes("আয়ের প্রমাণ দিন"));
+  assert.ok(
+    text().includes("এগুলো দেওয়া ঐচ্ছিক। না দিলেও কর্মকর্তা আপনার তথ্য যাচাই করবেন।"),
+  );
+
+  // Share all 3 optional evidence sources
+  const sampleBtns = [...container.querySelectorAll("button")].filter(
+    (b) =>
+      b.textContent.includes("নমুনা ফাইল যোগ করুন") ||
+      b.textContent.includes("৩ মাসের সারাংশ দিন (নমুনা)"),
+  );
+  assert.equal(sampleBtns.length, 3);
+  for (const btn of sampleBtns) {
+    await click(btn);
+  }
+  assert.ok(text().includes("৩ মাসের গড় দৈনিক বিক্রি ≈ ৳১,৪০০ (নমুনা)"));
+  assert.ok(text().includes("মাসে গড়ে ৳১৮,২০০ আসে, ৳১৫,৬০০ যায় (নমুনা)"));
+  assert.ok(text().includes("শেষ ৬ মাসের বিল নিয়মিত (নমুনা)"));
+
+  // Switch to Officer -> Applications reflects Awaiting review & recalculated Productive class for Monira Khatun
+  await change(
+    container.querySelector('[aria-label="Demonstration role, no access control"]'),
+    "officer",
+  );
+  await click(
+    [...container.querySelectorAll("a")].find(
+      (a) => a.getAttribute("href") === "/applications",
+    ),
+  );
+  const moniraRow = [...container.querySelectorAll(".application-row")].find(
+    (r) => r.textContent.includes("Monira Khatun"),
+  );
+  assert.ok(moniraRow);
+  assert.ok(moniraRow.textContent.includes("Awaiting review"));
+  assert.ok(moniraRow.textContent.includes("Productive"));
+
+  // Result page for RB-3012 shows Income evidence panel
+  await click(moniraRow.querySelector("button.quiet-button"));
+  await click(
+    [...container.querySelectorAll("a")].find((a) =>
+      a.getAttribute("href")?.includes("RB-3012"),
+    ),
+  );
+  assert.ok(text().includes("Income evidence"));
+  assert.ok(text().includes("Confidence: medium (3 sources)"));
+  assert.ok(
+    text().includes(
+      "Income estimated from: sales notebook, mobile money, utility bills · officer to verify",
+    ),
+  );
+
+  // How It Works Data we use mentions alternative income evidence
+  await click(
+    [...container.querySelectorAll("a")].find(
+      (a) => a.getAttribute("href") === "/how",
+    ),
+  );
+  assert.ok(
+    text().includes(
+      "Alternative income evidence shared by the borrower with consent (sales notebook, mobile money summary, utility bills)",
+    ),
+  );
+});
+
+test("Borrower Home is state-aware for Rahima vs Karim and uses consistent active-loan data", async () => {
+  await render("/borrower");
+  assert.ok(text().includes("আপনার ২৯ নভেম্বরের কিস্তি (৳৫৮০) এখনো বাকি"));
+  assert.ok(text().includes("কাজীপুর শাখা · শাপলা কেন্দ্র"));
+  assert.ok(text().includes("বাকি"));
+  assert.ok(
+    text().includes("নতুন ঋণের জন্য মাসে আনুমানিক ৳২,০০০ কিস্তি দিতে পারবেন"),
+  );
+  assert.ok(text().includes("(চলতি কিস্তি ৳৯,০০০ দেওয়ার পরে)"));
+
+  // Tapping secondary apply shows gentle warning first
+  await click(findButton("নতুন ঋণের আবেদন করুন"));
+  assert.ok(
+    text().includes(
+      "এখন আপনার কিস্তির চাপ বেশি। নতুন ঋণ নেওয়ার আগে কর্মকর্তার সঙ্গে কথা বলুন।",
+    ),
+  );
+
+  // Switch Demo controls to Karim (on track)
+  await change(
+    container.querySelector(".demo-controls-details select"),
+    "RB-2063",
+  );
+  assert.ok(text().includes("স্বাগতম, করিম"));
+  assert.ok(!text().includes("আপনার ২৯ নভেম্বরের কিস্তি (৳৫৮০) এখনো বাকি"));
+});
+
+test("microfinance realism: savings, weekly, bKash auto-recorded, sample pricing, loan cycle 4, and complaints flow", async () => {
+  await render("/officer/collect");
+  assert.ok(text().includes("weekly"));
+  assert.ok(text().includes("Paid via bKash · auto-recorded"));
+  await click(findButton("End of day summary"));
+  assert.ok(text().includes("Instalments collected"));
+  assert.ok(text().includes("Savings collected"));
+
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render("/result/RB-2041");
+  assert.ok(text().includes("Loan cycle 4"));
+  assert.ok(text().includes("Sample pricing for illustration"));
+
+  // Borrower submits complaint -> Officer Hardship inbox shows read-only forwarded complaint
+  await act(async () => root.unmount());
+  root = createRoot(container);
+  await render("/borrower/sos");
+  await change(container.querySelector("#complaint-note"), "হিসাবে গরমিল");
+  await click(findButton("অভিযোগ জমা দিন"));
+  assert.ok(text().includes("আপনার অভিযোগ গৃহীত হয়েছে"));
+
+  await change(
+    container.querySelector('[aria-label="Demonstration role, no access control"]'),
+    "officer",
+  );
+  await click(
+    [...container.querySelectorAll("a")].find((a) =>
+      a.getAttribute("href")?.includes("/officer/hardship"),
+    ),
+  );
+  assert.ok(text().includes("Complaint · forwarded to branch manager"));
+  assert.ok(text().includes("হিসাবে গরমিল"));
+
+  // Applications: Rahima's Tk 40,000 request is "On hold — repayment difficulty"
+  await click(
+    [...container.querySelectorAll("a")].find(
+      (a) => a.getAttribute("href") === "/applications",
+    ),
+  );
+  assert.ok(text().includes("On hold — repayment difficulty"));
+});
+
+test("Landing page (#/) shows Borrower Portal button, 5 pillars, and updated Rahima label", async () => {
+  await render("/");
+  const borrowerBtn = container.querySelector('a.entry-borrower-btn[href="/borrower"]');
+  assert.ok(borrowerBtn);
+  assert.ok(borrowerBtn.textContent.includes("Open Borrower Portal"));
+  assert.ok(borrowerBtn.textContent.includes("বরোয়ার পোর্টাল খুলুন"));
+  assert.ok(text().includes("Room for a new loan’s instalment"));
+  assert.ok(text().includes("নতুন ঋণের কিস্তির জন্য জায়গা"));
+  assert.ok(text().includes("When repayment slips"));
+  assert.ok(text().includes("A person decides"));
+  assert.equal(container.querySelectorAll(".entry-pillars article").length, 5);
+});
+
+test("RinRekha insight: Result page shows Risk reading gauge, drivers, and RinRekha suggests", async () => {
+  await render("/result/RB-2041");
+  assert.ok(text().includes("Risk reading"));
+  assert.ok(text().includes("72%"));
+  assert.ok(text().includes("What is driving it"));
+  assert.ok(text().includes("RinRekha suggests"));
+});
+
+test("RinRekha insight: Follow-up case shows 6-month risk trend", async () => {
+  await render("/officer/followup/RB-2041");
+  assert.ok(
+    text().includes("৬ মাসের ঝুঁকির ধারা") ||
+      text().includes("6-month risk trend"),
+  );
+  assert.ok(
+    text().includes("বর্ষায় ঝুঁকি বাড়ছে") ||
+      text().includes("Risk rising into the monsoon"),
+  );
+});
+
+test("RinRekha insight: Collect instalment shows 6-month risk trend and anomaly badge", async () => {
+  await render("/officer/collect/RB-2041");
+  assert.ok(
+    text().includes("৬ মাসের ঝুঁকির ধারা") ||
+      text().includes("6-month risk trend"),
+  );
+  const amountInput = container.querySelector("#collect-amount");
+  await change(amountInput, "9000");
+  assert.ok(
+    text().includes("এটি কি ঠিক?") || text().includes("Is this correct?"),
+  );
+});
+
+test("RinRekha insight: Borrower Safe Line and Offers show suggestion badge and কেন এই পরামর্শ?", async () => {
+  await render("/borrower/safe-line");
+  assert.ok(text().includes("ঋণরেখার পরামর্শ"));
+  const whyBtn = [...container.querySelectorAll("button.why-insight-toggle")][0];
+  assert.ok(whyBtn);
+  await click(whyBtn);
+  assert.ok(container.querySelector(".why-insight-card"));
+
+  const offersLink = [...container.querySelectorAll("a")].find((a) =>
+    a.getAttribute("href")?.includes("/borrower/offers"),
+  );
+  if (offersLink) {
+    await click(offersLink);
+    assert.ok(text().includes("ঋণরেখার পরামর্শ"));
+  }
+});
+
+test("RinRekha insight: Borrower Evidence shows notebook reading step and flagged cells", async () => {
+  await render("/borrower/evidence");
+  const sampleBtns = [...container.querySelectorAll("button")].filter((b) =>
+    b.textContent.includes("নমুনা ফাইল যোগ করুন"),
+  );
+  assert.ok(sampleBtns.length >= 1);
+  await click(sampleBtns[0]);
+  assert.ok(text().includes("খাতা পড়া হচ্ছে…"));
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 550));
+  });
+  assert.ok(text().includes("অনুগ্রহ করে যাচাই করুন"));
+  assert.ok(text().includes("আনুমানিক মাসিক আয়"));
 });

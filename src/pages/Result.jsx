@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import { Link, useParams, useLocation } from "react-router-dom";
 import {
+  activeLoansByBorrower,
   applications,
+  initialRepaymentsByBorrower,
   studioScenarios as scenarios,
   loans,
   reasons,
@@ -11,8 +13,25 @@ import {
   shockMonth,
 } from "../data.js";
 import {
+  evaluateRepaymentSignals,
+  normalizeRepaymentEntry,
+} from "../lib/repaymentSignals.js";
+import {
+  INITIAL_INCOME_EVIDENCE,
+  summarizeIncomeEvidence,
+} from "../lib/incomeEvidence.js";
+import { computeSamplePricing } from "../lib/assessmentRules.js";
+import {
+  computeRiskReading,
+  INITIAL_NOTEBOOK_ROWS,
+  pickSuggestedOption,
+} from "../lib/aiInsights.js";
+import { STAFF } from "../data/people.js";
+import {
   Badge,
   Icon,
+  InsightBadge,
+  InsightCard,
   Modal,
   SafeLine,
   Section,
@@ -128,6 +147,31 @@ export function SafeLineStudio({ selected, onSelect }) {
           </span>
         </div>
         <SafeLine scenario={s} />
+        {(() => {
+          const dtiPct = Math.round((s.total / 25000) * 100);
+          const dtiTone = dtiPct > 40 ? "bad" : dtiPct >= 30 ? "warn" : "neutral";
+          const pricing = computeSamplePricing(s.amount, s.months);
+          return (
+            <>
+              <div className="dti-chip-row">
+                <span className={`badge ${dtiTone}`}>
+                  Instalments take {dtiPct}% of household income
+                </span>
+              </div>
+              {s.amount > 0 && (
+                <div className="sample-pricing-box">
+                  <p className="eyebrow">Sample pricing for illustration</p>
+                  <p className="fine">
+                    Service charge (sample flat rate {pricing.ratePct}%):{" "}
+                    <b>{tk(pricing.serviceCharge)}</b> · Total to repay:{" "}
+                    <b>{tk(pricing.totalToRepay)}</b> · Instalment incl. service
+                    charge: <b>{tk(pricing.monthlyInclCharge)}/mo</b>
+                  </p>
+                </div>
+              )}
+            </>
+          );
+        })()}
         <p
           className={`scenario-explanation ${s.over ? "bad-text" : "good-text"}`}
         >
@@ -431,6 +475,16 @@ export function TimeMachine() {
       sub="Hypothetical shocks a Bangladeshi household can face — natural hazards and everyday crises. Not a forecast or a real location assessment."
     >
       <RiverScene variant="mini" flood={water} mode={sceneMode[id]} />
+      <p className="notice">
+        <Icon name="shield" size={18} />
+        <span>
+          Climate and disaster risk never cause rejection. They only change
+          terms (amount, tenure, grace).{" "}
+          <span lang="bn">
+            জলবায়ু বা দুর্যোগের ঝুঁকির কারণে আবেদন বাতিল হয় না; শুধু শর্ত বদলায়।
+          </span>
+        </span>
+      </p>
       <div className="shock-picker">
         {groups.map(([group, title]) => (
           <div
@@ -534,8 +588,120 @@ export function TimeMachine() {
     </Section>
   );
 }
-export function LoanAlternatives({ selected, onSelect }) {
+export function RiskReadingCard() {
+  const reading = computeRiskReading();
+  const radius = 56;
+  const circumference = Math.PI * radius;
+  const dashOffset = circumference * (1 - reading.pct / 100);
+  const maxDelta = Math.max(...reading.factors.map((f) => Math.abs(f.delta)), 1);
+
+  return (
+    <InsightCard
+      title="Risk reading"
+      footer="Suggestion · the officer decides"
+      className="risk-reading-card"
+    >
+      <div className="risk-reading-grid">
+        <div className="risk-gauge-wrap">
+          <svg
+            viewBox="0 0 150 92"
+            className="risk-gauge-svg"
+            role="img"
+            aria-label={`Chance of repayment difficulty in the next 6 months: ${reading.pct}% (${reading.band})`}
+          >
+            <path
+              d="M 19 76 A 56 56 0 0 1 131 76"
+              fill="none"
+              stroke="rgba(255,255,255,0.2)"
+              strokeWidth="12"
+              strokeLinecap="round"
+            />
+            <path
+              d="M 19 76 A 56 56 0 0 1 131 76"
+              fill="none"
+              stroke="#fbbf24"
+              strokeWidth="12"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={dashOffset}
+            />
+            <text
+              x="75"
+              y="62"
+              textAnchor="middle"
+              fill="#ffffff"
+              fontSize="22"
+              fontWeight="700"
+            >
+              {reading.pct}%
+            </text>
+            <text
+              x="75"
+              y="80"
+              textAnchor="middle"
+              fill="#fde68a"
+              fontSize="11"
+              fontWeight="600"
+            >
+              {reading.band} risk
+            </text>
+          </svg>
+          <p className="risk-gauge-caption">
+            Chance of repayment difficulty in the next 6 months:{" "}
+            <b>{reading.pct}%</b> ({reading.band})
+          </p>
+        </div>
+
+        <div className="risk-drivers">
+          <p className="risk-drivers-title">What is driving it</p>
+          <ul className="risk-driver-list">
+            {reading.factors.map((f) => {
+              const widthPct = Math.round((Math.abs(f.delta) / maxDelta) * 100);
+              const reduces = f.delta < 0;
+              return (
+                <li key={f.id} className="risk-driver-row">
+                  <span className="risk-driver-label">{f.en}</span>
+                  <div className="risk-driver-track" aria-hidden="true">
+                    <div className="risk-driver-half left">
+                      {reduces && (
+                        <span
+                          className="risk-driver-bar reduces"
+                          style={{ width: `${widthPct}%` }}
+                        />
+                      )}
+                    </div>
+                    <span className="risk-driver-axis" />
+                    <div className="risk-driver-half right">
+                      {!reduces && (
+                        <span
+                          className="risk-driver-bar increases"
+                          style={{ width: `${widthPct}%` }}
+                        />
+                      )}
+                    </div>
+                  </div>
+                  <span className="risk-driver-val">
+                    {reduces ? `${f.delta}%` : `+${f.delta}%`}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="risk-reading-summary">{reading.summaryEn}</p>
+        </div>
+      </div>
+    </InsightCard>
+  );
+}
+
+function LoanAlternatives({ selected, onSelect }) {
   const [restructure, setRestructure] = useState(false);
+  const pricedScenarios = scenarios.map((s) => ({
+    ...s,
+    totalToRepay:
+      s.amount > 0 ? computeSamplePricing(s.amount, s.months).totalToRepay : 0,
+  }));
+  const suggestion = pickSuggestedOption(pricedScenarios, 2000);
   return (
     <Section
       id="alternatives"
@@ -563,10 +729,21 @@ export function LoanAlternatives({ selected, onSelect }) {
             >
               <span className="selection-ring" aria-hidden="true" />
               <span>
-                <b>{s.name}</b>
+                <b>
+                  {s.name}
+                  {suggestion?.suggestedId === s.id && (
+                    <>
+                      {" "}
+                      <InsightBadge>RinRekha suggests</InsightBadge>
+                    </>
+                  )}
+                </b>
                 <strong>
                   {s.id === "restructure" ? "No new borrowing" : tk(s.amount)}
                 </strong>
+                {suggestion?.suggestedId === s.id && (
+                  <small className="good-text">{suggestion.reasonEn}</small>
+                )}
               </span>
             </button>
             <span className="alternative-period">{s.months} months</span>
@@ -652,7 +829,11 @@ export function LoanAlternatives({ selected, onSelect }) {
     </Section>
   );
 }
-function DecisionWorkspace({ selected }) {
+function DecisionWorkspace({
+  selected,
+  loanDecisions = [],
+  onApproveLoanDecision,
+}) {
   const [decision, setDecision] = useState(""),
     [reason, setReason] = useState(""),
     [error, setError] = useState(""),
@@ -726,11 +907,34 @@ function DecisionWorkspace({ selected }) {
           <p className="fine">
             Temporary UI state. No audit infrastructure or persistence.
           </p>
+          {loanDecisions
+            .filter((d) => d.borrowerId === "RB-2041")
+            .map((dec) => (
+              <div key={dec.id} className="inline-approval-box">
+                <span
+                  className={`badge ${dec.status === "approved" ? "good" : "warn"}`}
+                  role="status"
+                >
+                  {dec.status === "approved"
+                    ? `Approved by branch manager (${STAFF.manager.name}) · 2026-11-30`
+                    : "Sent for manager approval"}
+                </span>
+                {dec.status !== "approved" && onApproveLoanDecision && (
+                  <button
+                    type="button"
+                    className="quiet-button"
+                    onClick={() => onApproveLoanDecision(dec.id)}
+                  >
+                    Mark approved (demo)
+                  </button>
+                )}
+              </div>
+            ))}
           <ol>
             {logs.map((l, i) => (
               <li key={i}>
                 <b>{l.decision}</b>
-                <span>Md. Rafiqul Islam · RB-2041</span>
+                <span>{STAFF.officer.name} · RB-2041</span>
                 <p>{l.reason}</p>
                 <small>{l.time}</small>
               </li>
@@ -776,11 +980,81 @@ function DecisionWorkspace({ selected }) {
     </Section>
   );
 }
-export default function Result() {
+export default function Result({
+  otherLoanPressureIds = [],
+  repaymentsByBorrower = initialRepaymentsByBorrower,
+  applicationsList = applications,
+  incomeEvidence = INITIAL_INCOME_EVIDENCE,
+  loanDecisions = [],
+  onApproveLoanDecision,
+}) {
   const { id } = useParams(),
     location = useLocation(),
     [selected, setSelected] = useState(0);
-  const borrower = applications.find((x) => x.id === id);
+  const [notebookRows, setNotebookRows] = useState(INITIAL_NOTEBOOK_ROWS);
+  const avgDailyNotebook = Math.round(
+    notebookRows.reduce((s, r) => s + (Number(r.sales) || 0), 0) /
+      Math.max(1, notebookRows.length),
+  );
+  const estimatedMonthlyFromNotebook = Math.round(avgDailyNotebook * 13);
+  const borrower = applicationsList.find((x) => x.id === id);
+  const evidenceSummary = summarizeIncomeEvidence(incomeEvidence);
+  const showEvidencePanel =
+    (id === "RB-3012" || borrower?.incomeEvidenceSummary?.hasEvidence) &&
+    evidenceSummary.hasEvidence;
+  const activeLoan = activeLoansByBorrower[id];
+  const borrowerHistory = repaymentsByBorrower[id] || [];
+  const repaymentSignals = evaluateRepaymentSignals(borrowerHistory);
+  const last5 = [...borrowerHistory]
+    .map(normalizeRepaymentEntry)
+    .sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""))
+    .slice(-5);
+  const padded5 = [
+    ...Array(Math.max(0, 5 - last5.length)).fill(null),
+    ...last5,
+  ];
+  const renderExistingBorrowerRow = () => {
+    if (!activeLoan) return null;
+    return (
+      <div className="existing-borrower-strip result-existing-strip">
+        <span>
+          Existing borrower · current loan: <b>{tk(activeLoan.amount)}</b>,
+          repayment:
+        </span>
+        <span className="rep-squares" aria-hidden="true">
+          {padded5.map((entry, idx) => (
+            <span
+              key={entry ? entry.id : `empty-${idx}`}
+              className={`rep-sq ${entry ? entry.status : "empty"}`}
+            />
+          ))}
+        </span>
+        <span className="fine">
+          {repaymentSignals.hasWarning
+            ? "Recent repayment signals: delays rising, last instalment partial"
+            : "All last 5 instalments on time"}
+        </span>
+        <Link className="text-link" to={`/officer/collect/${id}`}>
+          View repayment history
+        </Link>
+        {activeLoan.loanCycle && (
+          <div className="loan-cycle-strip">
+            <span className="badge neutral">Loan cycle {activeLoan.loanCycle}</span>
+            {activeLoan.cycleHistory && (
+              <span className="fine">
+                {activeLoan.cycleHistory
+                  .map(
+                    (c) =>
+                      `C${c.cycle}: ${tk(c.amount)} (${c.start}–${c.end}, ${c.onTimePct}% on-time)`,
+                  )
+                  .join(" · ")}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
   useEffect(() => {
     if (location.hash)
       document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -788,8 +1062,87 @@ export default function Result() {
   if (id !== "RB-2041")
     return (
       <div className="page">
-        <h1>{borrower ? borrower.name : "Application not found"}</h1>
+        <div className="repayments-header">
+          <div>
+            <Link className="back-link" to="/applications">
+              ← Back to applications
+            </Link>
+            <h1>{borrower ? borrower.name : "Application not found"}</h1>
+          </div>
+          {borrower && <Badge category={borrower.category} />}
+        </div>
         <p>{borrower?.note || "This sample profile is unavailable."}</p>
+        {showEvidencePanel && (
+          <section className="card income-evidence-panel" aria-label="Income evidence">
+            <div className="income-evidence-head">
+              <h2>Income evidence</h2>
+              <span className="badge neutral">{evidenceSummary.confidenceLabelEn}</span>
+            </div>
+            <p className="fine">
+              Estimated monthly income range: <b>{evidenceSummary.estimatedRangeEn}</b> · Provisional class recalculated:{" "}
+              <b>{evidenceSummary.recalculatedCategory}</b> (status: <b>{borrower?.status}</b>)
+            </p>
+            <ul className="how-bullet-list">
+              {evidenceSummary.activeSources.map((src) => (
+                <li key={src.id}>
+                  <b>{src.titleEn}:</b> {src.resultEn}
+                </li>
+              ))}
+            </ul>
+            {incomeEvidence?.salesNotebook?.shared && (
+              <div className="notebook-ocr-box">
+                <p className="eyebrow">
+                  Extracted sales notebook entries (officer can edit flagged cells)
+                </p>
+                <table className="collect-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Sales (Tk)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {notebookRows.map((row) => (
+                      <tr key={row.id}>
+                        <td>{row.date}</td>
+                        <td>
+                          {row.flagged ? (
+                            <label className="notebook-edit-cell">
+                              <input
+                                type="number"
+                                aria-label={`Edit flagged sales for ${row.date}`}
+                                value={row.sales}
+                                onChange={(e) => {
+                                  const val = Number(e.target.value) || 0;
+                                  setNotebookRows((prev) =>
+                                    prev.map((r) =>
+                                      r.id === row.id ? { ...r, sales: val } : r,
+                                    ),
+                                  );
+                                }}
+                              />
+                              <span className="badge warn">please check</span>
+                            </label>
+                          ) : (
+                            tk(row.sales)
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="fine">
+                  Estimated monthly income from edited notebook:{" "}
+                  <b>{tk(estimatedMonthlyFromNotebook)}</b>
+                </p>
+              </div>
+            )}
+            <p className="fine">
+              Income estimated from: {evidenceSummary.sourceNamesEn} · officer to verify
+            </p>
+          </section>
+        )}
+        {renderExistingBorrowerRow()}
         <Link className="button secondary" to="/applications">
           Back to applications
         </Link>
@@ -824,16 +1177,31 @@ export default function Result() {
         </div>
         <Badge category="Distress-driven" />
       </header>
+      {renderExistingBorrowerRow()}
+      {otherLoanPressureIds.includes(id) && (
+        <div className="notice" role="status">
+          <Icon name="info" />
+          <p>
+            Follow-up flag: Pressure from other loans — discuss total debt;
+            avoid new loans to repay old ones.
+          </p>
+        </div>
+      )}
       <ChapterNav chapters={chapters} />
       <FinancialStory />
       <SafeLineStudio selected={selected} onSelect={setSelected} />
+      <RiskReadingCard />
       <FinancialXRay />
       <DebtExposureMap />
       <ExplainableAssessment />
       <TimeMachine />
       <LoanAlternatives selected={selected} onSelect={setSelected} />
       <div id="decision">
-        <DecisionWorkspace selected={selected} />
+        <DecisionWorkspace
+          selected={selected}
+          loanDecisions={loanDecisions}
+          onApproveLoanDecision={onApproveLoanDecision}
+        />
       </div>
     </div>
   );

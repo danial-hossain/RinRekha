@@ -216,9 +216,11 @@ export function RiverScene({ variant = "hero", flood = false, mode = "" }) {
         {/* Safe Line: the mark a household should never be pushed beyond */}
         <g className="rs-safe">
           <path d="M0 286H1440" />
-          <text x="1412" y="279" textAnchor="end">
-            SAFE LINE · ঋণরেখা
-          </text>
+          {variant !== "borrower" && (
+            <text x="1412" y="279" textAnchor="end">
+              SAFE LINE · ঋণরেখা
+            </text>
+          )}
         </g>
         {/* the river, in three moving layers */}
         <g className="rs-river">
