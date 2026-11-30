@@ -6416,3 +6416,71 @@ textarea::placeholder {
     text-align: left;
   }
 }
+/* ---- UI fixes for the officer workspace pages ---- */
+
+/* .repayments-form-card pins itself to grid-column 1 (built for the
+   two-column Repayments layout). Let the Workspace bottom cards flow
+   into their own columns. */
+.workspace-bottom-row > .repayments-form-card {
+  grid-column: auto;
+}
+
+/* Status badges on the dark petrol insight card: the light-theme ink
+   colours are unreadable on teal. */
+.workspace-focus-card .badge {
+  margin-top: 6px;
+  white-space: normal;
+  color: #f6e7d2;
+  border-color: rgba(246, 231, 210, 0.45);
+}
+
+.workspace-focus-card .badge.bad {
+  color: #ffd2c6;
+  border-color: #f08a73;
+}
+
+.workspace-focus-card .badge.warn {
+  color: #ffe0b8;
+  border-color: #f0a860;
+}
+
+/* `.repayments-form input` makes every input full-width, which turned
+   the consent checkbox into a wide box and pushed its label out of the
+   card. Restore normal checkbox sizing inside these forms. */
+.repayments-form .check {
+  font-weight: 500;
+  align-items: center;
+}
+
+.repayments-form .check input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+/* The inline "Paid in full" link keeps its 44px tap target without
+   making its label row taller than the neighbouring field's. */
+.field-label-row .text-link {
+  margin-block: -12px;
+}
+
+/* Signals + 6-month trend combined into step 1 of the follow-up case. */
+.followup-signals-card {
+  display: grid;
+  gap: 14px;
+}
+
+.followup-signals-card .signal-list {
+  margin: 0;
+}
+
+/* Restructuring option cards: always stack title above its badge so
+   cards line up regardless of title length. */
+.option-select-card .live-preview-top {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}

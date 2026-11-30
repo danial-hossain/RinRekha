@@ -13,7 +13,8 @@
 .borrower-shell {
   max-width: 1280px;
   margin: auto;
-  padding: 24px 5% calc(var(--borrower-nav-height) + 24px + env(safe-area-inset-bottom, 0px));
+  padding: 24px 5%
+    calc(var(--borrower-nav-height) + 24px + env(safe-area-inset-bottom, 0px));
 }
 .borrower-shell[lang="bn"],
 :lang(bn) {
@@ -620,7 +621,8 @@ progress::-moz-progress-bar {
 }
 @media (max-width: 800px) {
   .borrower-shell {
-    padding: 20px 25px calc(var(--borrower-nav-height) + 24px + env(safe-area-inset-bottom, 0px));
+    padding: 20px 25px
+      calc(var(--borrower-nav-height) + 24px + env(safe-area-inset-bottom, 0px));
   }
   .borrower-app .topbar {
     flex-wrap: nowrap;
@@ -637,7 +639,8 @@ progress::-moz-progress-bar {
 }
 @media (max-width: 560px) {
   .borrower-shell {
-    padding: 12px 22px calc(var(--borrower-nav-height) + 24px + env(safe-area-inset-bottom, 0px));
+    padding: 12px 22px
+      calc(var(--borrower-nav-height) + 24px + env(safe-area-inset-bottom, 0px));
   }
   .borrower-page-meta {
     margin-bottom: 22px;
@@ -2010,4 +2013,59 @@ progress::-moz-progress-bar {
 }
 .borrower-secondary-btn:hover {
   background: var(--paper);
+}
+.borrower-bottom-nav .borrower-more-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  min-height: 50px;
+  padding: 3px 8px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--taupe);
+  cursor: pointer;
+}
+.borrower-bottom-nav .borrower-more-button:hover,
+.borrower-bottom-nav .borrower-more-button[aria-expanded="true"] {
+  color: var(--petrol);
+}
+.borrower-more-links {
+  display: flex;
+  flex-direction: column;
+  margin: 16px 0;
+}
+.borrower-more-links a {
+  padding: 18px 4px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--stone);
+  color: var(--petrol);
+  text-decoration: none;
+  font-size: 1rem;
+}
+.borrower-more-links:lang(bn) {
+  font-family: var(--bengali);
+}
+.borrower-bottom-nav > a,
+.borrower-bottom-nav > .borrower-more-button {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .borrower-bottom-nav {
+    gap: 2px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .borrower-bottom-nav > a,
+  .borrower-bottom-nav > .borrower-more-button {
+    min-width: 0;
+    padding-left: 2px;
+    padding-right: 2px;
+    font-size: 0.75rem;
+  }
 }

@@ -307,9 +307,15 @@ export default function FollowUpCase({
         </dl>
       </section>
 
-      {signalReport.hasWarning && (
-        <section className="repayments-form-card" aria-label={t("সাম্প্রতিক সংকেত", "Recent repayment signals")}>
-          <h3>{t("সাম্প্রতিক কিস্তির সতর্কতা সংকেত", "Recent repayment signals")}</h3>
+      {/* 1. Repayment signals & risk trend */}
+      <section
+        className="repayments-form-card followup-signals-card"
+        aria-labelledby="signals-title"
+      >
+        <h2 id="signals-title">
+          {t("১. সাম্প্রতিক কিস্তির সতর্কতা সংকেত", "1. Recent repayment signals")}
+        </h2>
+        {signalReport.hasWarning && (
           <ul className="signal-list followup-signals">
             {signalReport.signals.map((sig) => (
               <li key={sig.id} className={`signal-item ${sig.severity}`}>
@@ -318,10 +324,7 @@ export default function FollowUpCase({
               </li>
             ))}
           </ul>
-        </section>
-      )}
-
-      <section className="repayments-form-card" aria-label={t("৬ মাসের ঝুঁকির ধারা", "6-month risk trend")}>
+        )}
         <RiskTrendChart series={buildRiskTrendSeries(history)} language={language} />
       </section>
 
