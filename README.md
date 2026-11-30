@@ -3,7 +3,7 @@
 A bilingual (Bangla/English) decision-support prototype for microfinance loan officers and borrowers. It sets a household **Safe Line** before lending and spots repayment stress early.
 
 - **Live demo:** https://rinrekha.vercel.app
-- **Demo video (3 min):** [Add YouTube link]
+- **Demo video (3 min):** https://youtu.be/okKP2ykNTm0
 - **Pitch deck (PDF):** [Add Google Drive link]
 - **Team AZOIC:** [Member 1], [Member 2], [Member 3], [Member 4]
 - **Target SDG:** 1.4 (also supports 1.5 and 8.10)
