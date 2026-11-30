@@ -4,8 +4,8 @@ A bilingual (Bangla/English) decision-support prototype for microfinance loan of
 
 - **Live demo:** https://rinrekha.vercel.app
 - **Demo video (3 min):** https://youtu.be/okKP2ykNTm0
-- **Pitch deck (PDF):** [Add Google Drive link]
-- **Team AZOIC:** [Member 1], [Member 2], [Member 3], [Member 4]
+- **Pitch deck (PDF):** https://drive.google.com/file/d/1m8Qxrt0yQN4RJQsqiWK_qFzXYLeET7GD/view?usp=sharing
+- **Team AZOIC:** Danial Hossain , Nusrat Jahan Tuli
 - **Target SDG:** 1.4 (also supports 1.5 and 8.10)
 
 ## The problem
