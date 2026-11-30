@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useId, useState } from "react";
+import { useEffect, useRef, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { tk } from "./data.js";
 export function Icon({ name = "line", size = 22 }) {
@@ -530,4 +530,158 @@ export function RiskTrendChart({ series = [], language = "en" }) {
       </svg>
     </div>
   );
+}
+
+export function AnalysisSequence({
+  title,
+  steps = [],
+  duration = 2800,
+  onDone,
+  language = "en",
+  compact = false,
+}) {
+  const bn = language === "bn";
+  const reducedMotion =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const [completedCount, setCompletedCount] = useState(() =>
+    reducedMotion ? steps.length : 0,
+  );
+  const [fading, setFading] = useState(false);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+
+  useEffect(() => {
+    if (steps.length === 0) {
+      doneRef.current?.();
+      return undefined;
+    }
+
+    if (reducedMotion) {
+      const t = setTimeout(() => {
+        setFading(true);
+        doneRef.current?.();
+      }, 800);
+      return () => clearTimeout(t);
+    }
+
+    setCompletedCount(0);
+    setFading(false);
+    const stepMs = Math.max(220, Math.round(duration / steps.length));
+    let current = 0;
+    const interval = globalThis.setInterval(() => {
+      current += 1;
+      setCompletedCount(current);
+      if (current >= steps.length) {
+        globalThis.clearInterval(interval);
+        setTimeout(() => {
+          setFading(true);
+          setTimeout(() => {
+            doneRef.current?.();
+          }, 220);
+        }, 380);
+      }
+    }, stepMs);
+
+    return () => globalThis.clearInterval(interval);
+  }, [duration, reducedMotion, steps.length]);
+
+  const allDone = completedCount >= steps.length;
+  const pct =
+    steps.length > 0
+      ? Math.min(100, Math.round((completedCount / steps.length) * 100))
+      : 100;
+
+  const card = (
+    <section
+      className={`analysis-card ${compact ? "analysis-inline" : ""} ${fading ? "fading" : ""}`}
+      role="status"
+      aria-live="polite"
+      aria-label={bn ? "ঋণরেখা বিশ্লেষণ করছে" : "RinRekha is analysing"}
+    >
+      <div className="analysis-progress-track" aria-hidden="true">
+        <div className="analysis-progress-fill" style={{ width: `${pct}%` }} />
+      </div>
+
+      <div className="analysis-header">
+        <div className="analysis-title-group">
+          <span className="insight-sparkle" aria-hidden="true">
+            ✦
+          </span>
+          <div>
+            <p className="insight-eyebrow">
+              {bn ? "ঋণরেখা বিশ্লেষণ করছে…" : "RinRekha is analysing…"}
+            </p>
+            {title && <h3>{title}</h3>}
+          </div>
+        </div>
+        <button
+          type="button"
+          className="analysis-skip-btn"
+          onClick={() => {
+            setFading(true);
+            doneRef.current?.();
+          }}
+        >
+          {bn ? "এড়িয়ে যান" : "Skip"}
+        </button>
+      </div>
+
+      <ul className="analysis-steps">
+        {steps.map((step, idx) => {
+          const isDone = idx < completedCount;
+          const isRunning = idx === completedCount && !allDone;
+          if (!isDone && !isRunning) return null;
+          const sev = step.severity || "info";
+          return (
+            <li
+              key={`${step.label}-${idx}`}
+              className={`analysis-step ${isDone ? sev : "running"}`}
+            >
+              <span className="analysis-step-icon" aria-hidden="true">
+                {isRunning ? (
+                  <span className="analysis-spinner" />
+                ) : sev === "warn" ? (
+                  "⚠"
+                ) : sev === "ok" ? (
+                  "✓"
+                ) : (
+                  "•"
+                )}
+              </span>
+              <span className="analysis-step-text">
+                <span className="analysis-step-label">{step.label}</span>
+                {isDone && step.finding && (
+                  <strong className="analysis-step-finding">
+                    {" "}
+                    {step.finding}
+                  </strong>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      {allDone && (
+        <p className="analysis-final">
+          {bn
+            ? "বিশ্লেষণ সম্পন্ন · শুধু পরামর্শ, চূড়ান্ত সিদ্ধান্ত কর্মকর্তার"
+            : "Analysis complete · suggestions only, the officer decides"}
+        </p>
+      )}
+
+      {!compact && (
+        <p className="analysis-footer">
+          {bn ? "প্রোটোটাইপ: সিমুলেটেড বিশ্লেষণ" : "Prototype: simulated analysis"}
+        </p>
+      )}
+    </section>
+  );
+
+  if (compact) return card;
+
+  return <div className="analysis-overlay">{card}</div>;
 }

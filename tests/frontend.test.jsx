@@ -679,15 +679,15 @@ test("new assessment shows live preview during steps 2-4, runs assessment, updat
   await submit(); // -> Step 5 (Review)
   await click(container.querySelector('input[type="checkbox"]'));
   await submit(); // -> Run assessment loading sequence
-  assert.ok(text().includes("Combining all loans…"));
+  assert.ok(text().includes("Reading household budget…"));
 
-  // Wait for 4-step sequence (~2s) to finish
-  for (let i = 0; i < 5; i++) {
+  // Wait for 6-step sequence to finish
+  for (let i = 0; i < 7; i++) {
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 550));
+      await new Promise((r) => setTimeout(r, 500));
     });
   }
-  assert.ok(text().includes("4 lenders found") || text().includes("Provisional rule-based preview"));
+  assert.ok(text().includes("Provisional rule-based preview"));
 
   assert.ok(text().includes("Provisional rule-based preview"));
   assert.ok(text().includes("Why this result"));
@@ -1237,17 +1237,35 @@ test("RinRekha insight: Result page shows Risk reading gauge, drivers, and RinRe
   assert.ok(text().includes("72%"));
   assert.ok(text().includes("What is driving it"));
   assert.ok(text().includes("RinRekha suggests"));
+  assert.ok(
+    text().includes("Not advised while current repayments are under strain"),
+  );
+  const restructureRow = [...container.querySelectorAll(".alternative-row")].find(
+    (r) => r.textContent.includes("Restructuring alternative"),
+  );
+  assert.ok(restructureRow?.textContent.includes("RinRekha suggests"));
 });
 
 test("RinRekha insight: Follow-up case shows 6-month risk trend", async () => {
   await render("/officer/followup/RB-2041");
   assert.ok(
     text().includes("৬ মাসের ঝুঁকির ধারা") ||
-      text().includes("6-month risk trend"),
+    text().includes("6-month risk trend"),
   );
   assert.ok(
     text().includes("বর্ষায় ঝুঁকি বাড়ছে") ||
-      text().includes("Risk rising into the monsoon"),
+    text().includes("Risk rising into the monsoon"),
+  );
+  assert.equal(container.querySelector("#recheck-income")?.value, "20000");
+  assert.equal(container.querySelector("#recheck-other-lenders")?.value, "6500");
+  const keepCard = [...container.querySelectorAll(".safer-option-card")].find(
+    (c) =>
+      c.textContent.includes("বর্তমান সময়সূচি বজায় রাখুন") ||
+      c.textContent.includes("Keep current schedule"),
+  );
+  assert.ok(
+    keepCard?.textContent.includes("সীমার বাইরে") ||
+    keepCard?.textContent.includes("Beyond safe line"),
   );
 });
 
@@ -1255,7 +1273,7 @@ test("RinRekha insight: Collect instalment shows 6-month risk trend and anomaly 
   await render("/officer/collect/RB-2041");
   assert.ok(
     text().includes("৬ মাসের ঝুঁকির ধারা") ||
-      text().includes("6-month risk trend"),
+    text().includes("6-month risk trend"),
   );
   const amountInput = container.querySelector("#collect-amount");
   await change(amountInput, "9000");
@@ -1294,4 +1312,55 @@ test("RinRekha insight: Borrower Evidence shows notebook reading step and flagge
   });
   assert.ok(text().includes("অনুগ্রহ করে যাচাই করুন"));
   assert.ok(text().includes("আনুমানিক মাসিক আয়"));
+});
+
+test("AnalysisSequence: Result overlay shows steps, Skip dismisses, and Re-run replays", async () => {
+  const { resetAnalysisSession } = await import("../src/lib/aiInsights.js");
+  resetAnalysisSession();
+
+  await render("/result/RB-2041");
+  assert.ok(text().includes("RinRekha is analysing…"));
+  assert.ok(text().includes("Prototype: simulated analysis"));
+  const skipBtn = container.querySelector(".analysis-skip-btn");
+  assert.ok(skipBtn);
+  await click(skipBtn);
+  assert.ok(!container.querySelector(".analysis-overlay"));
+
+  const rerunBtn = container.querySelector(".analysis-rerun-btn");
+  assert.ok(rerunBtn);
+  await click(rerunBtn);
+  assert.ok(container.querySelector(".analysis-overlay"));
+  await click(container.querySelector(".analysis-skip-btn"));
+});
+
+test("AnalysisSequence: FollowUp inline re-check triggers on income edit", async () => {
+  await render("/officer/followup/RB-2041");
+  const incInput = container.querySelector("#recheck-income");
+  await change(incInput, "21000");
+  assert.ok(container.querySelector(".analysis-inline"));
+});
+
+test("AnalysisSequence: Collect instalment shows overlay on first load", async () => {
+  const { resetAnalysisSession } = await import("../src/lib/aiInsights.js");
+  resetAnalysisSession();
+  await render("/officer/collect");
+  assert.ok(container.querySelector(".analysis-overlay"));
+  await click(container.querySelector(".analysis-skip-btn"));
+  assert.ok(!container.querySelector(".analysis-overlay"));
+});
+
+test("AnalysisSequence: Borrower SafeLine shows Bangla overlay on first load", async () => {
+  const { resetAnalysisSession } = await import("../src/lib/aiInsights.js");
+  resetAnalysisSession();
+  await render("/borrower/safe-line");
+  assert.ok(container.querySelector(".analysis-overlay"));
+  await click(container.querySelector(".analysis-skip-btn"));
+  assert.ok(!container.querySelector(".analysis-overlay"));
+});
+
+test("AnalysisSequence: Workspace shows compact strip above Focus for today", async () => {
+  const { resetAnalysisSession } = await import("../src/lib/aiInsights.js");
+  resetAnalysisSession();
+  await render("/workspace");
+  assert.ok(container.querySelector(".workspace-analysis-strip"));
 });

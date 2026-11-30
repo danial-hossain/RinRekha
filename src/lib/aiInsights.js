@@ -77,7 +77,21 @@ export function computeRiskReading({
   };
 }
 
-export function pickSuggestedOption(options = [], capacity = 2000) {
+export function pickSuggestedOption(
+  options = [],
+  capacity = 2000,
+  { hasArrearsOrStrain = false } = {},
+) {
+  if (hasArrearsOrStrain) {
+    const restructureOpt = options.find((o) => o.id === "restructure");
+    if (restructureOpt) {
+      return {
+        suggestedId: restructureOpt.id,
+        reasonEn: "Avoids new borrowing while current repayments are under strain",
+        reasonBn: "চলতি কিস্তির চাপ থাকায় নতুন ঋণ এড়িয়ে পুনর্গঠন নিরাপদ",
+      };
+    }
+  }
   const eligible = options.filter((o) => {
     const monthly = Number(o.monthly) || 0;
     const over = Boolean(o.over) || monthly > capacity;
@@ -116,3 +130,21 @@ export const INITIAL_NOTEBOOK_ROWS = [
   { id: "nb-4", date: "2026-11-23", sales: 1510, flagged: false },
   { id: "nb-5", date: "2026-11-27", sales: 1840, flagged: true },
 ];
+
+const seenAnalysisKeys = new Set();
+
+export function hasSeenAnalysis(key) {
+  return seenAnalysisKeys.has(key);
+}
+
+export function markAnalysisSeen(key) {
+  if (key) seenAnalysisKeys.add(key);
+}
+
+export function clearAnalysisSeen(key) {
+  if (key) seenAnalysisKeys.delete(key);
+}
+
+export function resetAnalysisSession() {
+  seenAnalysisKeys.clear();
+}

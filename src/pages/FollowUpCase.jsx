@@ -9,9 +9,8 @@ import {
   money,
   todaysMeeting,
 } from "../data.js";
-import { Icon, RiskTrendChart, SafeLine } from "../components.jsx";
+import { AnalysisSequence, Icon, RiskTrendChart, SafeLine } from "../components.jsx";
 import { buildRiskTrendSeries } from "../lib/aiInsights.js";
-import { SceneHero } from "../immersive.jsx";
 import {
   computeRemainingBalance,
   computeTotalArrears,
@@ -100,20 +99,35 @@ export default function FollowUpCase({
   const [difficulty, setDifficulty] = useState(() =>
     suggestDifficulty("illness"),
   );
-  const [incomeInput, setIncomeInput] = useState("25000");
+  const monthlyScheduled =
+    activeLoan.monthlyEquivalent ||
+    (activeLoan.frequency === "Weekly"
+      ? Math.round(activeLoan.scheduledInstalment * 4.33)
+      : activeLoan.scheduledInstalment);
+  const defaultOtherLenders = Math.max(
+    0,
+    (appRow?.existing || 0) - monthlyScheduled,
+  );
+
+  const [incomeInput, setIncomeInput] = useState("20000");
   const [expensesInput, setExpensesInput] = useState("12000");
+  const [otherLendersInput, setOtherLendersInput] = useState(() =>
+    String(defaultOtherLenders),
+  );
+  const [recheckAnimKey, setRecheckAnimKey] = useState(0);
   const buffer = 2000;
 
   const numericIncome = Math.max(0, Number(incomeInput) || 0);
   const numericExpenses = Math.max(0, Number(expensesInput) || 0);
+  const numericOtherLenders = Math.max(0, Number(otherLendersInput) || 0);
   const recalculatedCapacity = Math.max(
     0,
-    numericIncome - numericExpenses - buffer,
+    numericIncome - numericExpenses - buffer - numericOtherLenders,
   );
 
   const options = computeRestructuringOptions({
     remainingBalance,
-    scheduledInstalment: activeLoan.scheduledInstalment,
+    scheduledInstalment: monthlyScheduled,
     availableCapacity: recalculatedCapacity,
   });
 
@@ -169,61 +183,61 @@ export default function FollowUpCase({
     const planPayload =
       difficulty === "no_capacity"
         ? {
+          borrowerId: borrower.id,
+          status: "awaiting_approval",
+          difficulty,
+          optionId: "management_review",
+          approvalRole: approvalMeta,
+          oldMonthly: activeLoan.scheduledInstalment,
+          newMonthly: 0,
+          months: 0,
+          optionEn: "Refer to management review",
+          optionBn: "ব্যবস্থাপনা পর্যালোচনায় পাঠান",
+          nextDueDate: "2026-12-29",
+        }
+        : selectedOptionId === "watch"
+          ? {
             borrowerId: borrower.id,
             status: "awaiting_approval",
             difficulty,
-            optionId: "management_review",
+            optionId: "watch",
+            watchStartCount: history.length,
             approvalRole: approvalMeta,
             oldMonthly: activeLoan.scheduledInstalment,
-            newMonthly: 0,
-            months: 0,
-            optionEn: "Refer to management review",
-            optionBn: "ব্যবস্থাপনা পর্যালোচনায় পাঠান",
+            newMonthly: activeLoan.scheduledInstalment,
+            months: 3,
+            optionEn: "Monitor for the next 2–3 instalments (Watching)",
+            optionBn: "পরবর্তী ২–৩টি কিস্তি পর্যবেক্ষণ (পর্যবেক্ষণে আছে)",
             nextDueDate: "2026-12-29",
           }
-        : selectedOptionId === "watch"
-          ? {
+          : selectedPolicyOption
+            ? {
               borrowerId: borrower.id,
               status: "awaiting_approval",
               difficulty,
-              optionId: "watch",
-              watchStartCount: history.length,
+              optionId: selectedPolicyOption.id,
               approvalRole: approvalMeta,
               oldMonthly: activeLoan.scheduledInstalment,
               newMonthly: activeLoan.scheduledInstalment,
-              months: 3,
-              optionEn: "Monitor for the next 2–3 instalments (Watching)",
-              optionBn: "পরবর্তী ২–৩টি কিস্তি পর্যবেক্ষণ (পর্যবেক্ষণে আছে)",
+              months: 1,
+              optionEn: selectedPolicyOption.en,
+              optionBn: selectedPolicyOption.bn,
               nextDueDate: "2026-12-29",
             }
-          : selectedPolicyOption
-            ? {
-                borrowerId: borrower.id,
-                status: "awaiting_approval",
-                difficulty,
-                optionId: selectedPolicyOption.id,
-                approvalRole: approvalMeta,
-                oldMonthly: activeLoan.scheduledInstalment,
-                newMonthly: activeLoan.scheduledInstalment,
-                months: 1,
-                optionEn: selectedPolicyOption.en,
-                optionBn: selectedPolicyOption.bn,
-                nextDueDate: "2026-12-29",
-              }
             : {
-                borrowerId: borrower.id,
-                status: "awaiting_approval",
-                difficulty,
-                optionId: selectedOption.id,
-                approvalRole: approvalMeta,
-                oldMonthly: activeLoan.scheduledInstalment,
-                newMonthly: selectedOption.monthly,
-                months: selectedOption.months,
-                optionEn: selectedOption.en,
-                optionBn: selectedOption.bn,
-                nextDueDate:
-                  selectedOption.pauseMonths > 0 ? "2027-01-29" : "2026-12-29",
-              };
+              borrowerId: borrower.id,
+              status: "awaiting_approval",
+              difficulty,
+              optionId: selectedOption.id,
+              approvalRole: approvalMeta,
+              oldMonthly: activeLoan.scheduledInstalment,
+              newMonthly: selectedOption.monthly,
+              months: selectedOption.months,
+              optionEn: selectedOption.en,
+              optionBn: selectedOption.bn,
+              nextDueDate:
+                selectedOption.pauseMonths > 0 ? "2027-01-29" : "2026-12-29",
+            };
 
     if (onProposePlan) {
       onProposePlan(borrower.id, {
@@ -238,11 +252,7 @@ export default function FollowUpCase({
 
   return (
     <div className="page followup-page" lang={language}>
-      <SceneHero
-        compact
-        flood={signalReport.hasWarning}
-        tagline={t("পরিবারকে তার ঋণরেখার ওপরে রাখুন।", "Keep the household above its Safe Line.")}
-      >
+      <div className="repayments-header">
         <div>
           <Link className="back-link" to="/officer/collect">
             ← {t("আজকের সংগ্রহে ফিরুন", "Back to today's collection")}
@@ -258,7 +268,7 @@ export default function FollowUpCase({
             "Fictional sample data · Proposal support only. Decisions require officer and manager approval.",
           )}
         </span>
-      </SceneHero>
+      </div>
 
       {/* 1. Header */}
       <section className="repayments-summary" aria-label={t("কেস সারসংক্ষেপ", "Case summary")}>
@@ -312,15 +322,9 @@ export default function FollowUpCase({
         </dl>
       </section>
 
-      {/* 1. Repayment signals & risk trend */}
-      <section
-        className="repayments-form-card followup-signals-card"
-        aria-labelledby="signals-title"
-      >
-        <h2 id="signals-title">
-          {t("১. সাম্প্রতিক কিস্তির সতর্কতা সংকেত", "1. Recent repayment signals")}
-        </h2>
-        {signalReport.hasWarning && (
+      {signalReport.hasWarning && (
+        <section className="repayments-form-card" aria-label={t("সাম্প্রতিক সংকেত", "Recent repayment signals")}>
+          <h3>{t("সাম্প্রতিক কিস্তির সতর্কতা সংকেত", "Recent repayment signals")}</h3>
           <ul className="signal-list followup-signals">
             {signalReport.signals.map((sig) => (
               <li key={sig.id} className={`signal-item ${sig.severity}`}>
@@ -329,7 +333,10 @@ export default function FollowUpCase({
               </li>
             ))}
           </ul>
-        )}
+        </section>
+      )}
+
+      <section className="repayments-form-card" aria-label={t("৬ মাসের ঝুঁকির ধারা", "6-month risk trend")}>
         <RiskTrendChart series={buildRiskTrendSeries(history)} language={language} />
       </section>
 
@@ -481,7 +488,10 @@ export default function FollowUpCase({
               type="number"
               min="0"
               value={incomeInput}
-              onChange={(e) => setIncomeInput(e.target.value)}
+              onChange={(e) => {
+                setIncomeInput(e.target.value);
+                setRecheckAnimKey((k) => k + 1);
+              }}
             />
           </div>
           <div className="field">
@@ -493,7 +503,25 @@ export default function FollowUpCase({
               type="number"
               min="0"
               value={expensesInput}
-              onChange={(e) => setExpensesInput(e.target.value)}
+              onChange={(e) => {
+                setExpensesInput(e.target.value);
+                setRecheckAnimKey((k) => k + 1);
+              }}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="recheck-other-lenders">
+              {t("অন্যান্য ঋণের মাসিক কিস্তি (টাকা)", "Instalments to other lenders (Tk)")}
+            </label>
+            <input
+              id="recheck-other-lenders"
+              type="number"
+              min="0"
+              value={otherLendersInput}
+              onChange={(e) => {
+                setOtherLendersInput(e.target.value);
+                setRecheckAnimKey((k) => k + 1);
+              }}
             />
           </div>
         </div>
@@ -502,8 +530,8 @@ export default function FollowUpCase({
           <div>
             <span className="fine">
               {t(
-                "পুনরায় হিসাবকৃত কিস্তির সামর্থ্য (জরুরি তহবিল ৳২,০০০ বাদে)",
-                "Recalculated available repayment capacity (after Tk 2,000 buffer)",
+                "পুনরায় হিসাবকৃত কিস্তির সামর্থ্য (আয় − খরচ − ৳২,০০০ জরুরি তহবিল − অন্যান্য ঋণ)",
+                "Recalculated available repayment capacity (income − expenses − Tk 2,000 buffer − other lenders)",
               )}
             </span>
             <strong>{money(recalculatedCapacity, language)}</strong>
@@ -514,17 +542,50 @@ export default function FollowUpCase({
             capacity={Math.max(1, recalculatedCapacity)}
             scenario={{
               within: Math.min(
-                activeLoan.scheduledInstalment,
+                monthlyScheduled,
                 recalculatedCapacity,
               ),
               over: Math.max(
                 0,
-                activeLoan.scheduledInstalment - recalculatedCapacity,
+                monthlyScheduled - recalculatedCapacity,
               ),
-              total: activeLoan.scheduledInstalment,
+              total: monthlyScheduled,
             }}
           />
         </div>
+        {recheckAnimKey > 0 && (() => {
+          const bestWithin = options.find((o) => o.id !== "keep" && o.withinSafeLine);
+          return (
+            <AnalysisSequence
+              key={recheckAnimKey}
+              compact
+              duration={1500}
+              language={language}
+              title={t("পুনঃহিসাব চলছে", "Re-checking safe line")}
+              steps={[
+                {
+                  label: t("সামর্থ্য পুনরায় হিসাব হচ্ছে…", "Recalculating capacity…"),
+                  finding: money(recalculatedCapacity, language),
+                  severity: recalculatedCapacity > 0 ? "info" : "warn",
+                },
+                {
+                  label: t("পুনর্গঠনের বিকল্প যাচাই হচ্ছে…", "Testing restructuring options…"),
+                  finding: bestWithin
+                    ? t(
+                        `${bestWithin.bn} পরিবারকে নিরাপদ সীমার নিচে রাখে`,
+                        `${bestWithin.en} keeps the household under the line`,
+                      )
+                    : t(
+                        "নীতিমালা বা ব্যবস্থাপনা পর্যালোচনা প্রয়োজন",
+                        "Policy or management review needed",
+                      ),
+                  severity: bestWithin ? "ok" : "warn",
+                },
+              ]}
+              onDone={() => setRecheckAnimKey(0)}
+            />
+          );
+        })()}
       </section>
 
       {/* 5. Restructuring options */}
@@ -753,14 +814,14 @@ export default function FollowUpCase({
             <span>
               {watchOutcome === "resolved"
                 ? t(
-                    "সমাধান হয়েছে — সাময়িক সময়ের সমস্যা",
-                    "Resolved — timing issue",
-                  )
+                  "সমাধান হয়েছে — সাময়িক সময়ের সমস্যা",
+                  "Resolved — timing issue",
+                )
                 : watchOutcome === "escalate"
                   ? t(
-                      "উর্ধ্বতন পর্যালোচনা: দীর্ঘমেয়াদি সমস্যার আশঙ্কা",
-                      "Escalate: possible long-term difficulty",
-                    )
+                    "উর্ধ্বতন পর্যালোচনা: দীর্ঘমেয়াদি সমস্যার আশঙ্কা",
+                    "Escalate: possible long-term difficulty",
+                  )
                   : t("পর্যবেক্ষণে আছে", "Watching")}
             </span>
           </div>
@@ -778,14 +839,14 @@ export default function FollowUpCase({
             <span>
               {savedPlan.status === "approved"
                 ? t(
-                    "অনুমোদিত · নতুন সময়সূচি সক্রিয়",
-                    "Approved · new schedule active",
-                  )
+                  "অনুমোদিত · নতুন সময়সূচি সক্রিয়",
+                  "Approved · new schedule active",
+                )
                 : savedPlan.status === "sent_back"
                   ? t(
-                      `ফেরত পাঠানো হয়েছে: ${savedPlan.managerComment || ""}`,
-                      `Sent back: ${savedPlan.managerComment || ""}`,
-                    )
+                    `ফেরত পাঠানো হয়েছে: ${savedPlan.managerComment || ""}`,
+                    `Sent back: ${savedPlan.managerComment || ""}`,
+                  )
                   : t("অনুমোদনের অপেক্ষায়", "Awaiting approval")}
               {" · "}
               {bn ? savedPlan.optionBn : savedPlan.optionEn}

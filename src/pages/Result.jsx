@@ -3,6 +3,7 @@ import { Link, useParams, useLocation } from "react-router-dom";
 import {
   activeLoansByBorrower,
   applications,
+  household,
   initialRepaymentsByBorrower,
   studioScenarios as scenarios,
   loans,
@@ -22,12 +23,16 @@ import {
 } from "../lib/incomeEvidence.js";
 import { computeSamplePricing } from "../lib/assessmentRules.js";
 import {
+  clearAnalysisSeen,
   computeRiskReading,
+  hasSeenAnalysis,
   INITIAL_NOTEBOOK_ROWS,
+  markAnalysisSeen,
   pickSuggestedOption,
 } from "../lib/aiInsights.js";
 import { STAFF } from "../data/people.js";
 import {
+  AnalysisSequence,
   Badge,
   Icon,
   InsightBadge,
@@ -694,14 +699,16 @@ export function RiskReadingCard() {
   );
 }
 
-function LoanAlternatives({ selected, onSelect }) {
+function LoanAlternatives({ selected, onSelect, hasRepaymentStrain = false }) {
   const [restructure, setRestructure] = useState(false);
   const pricedScenarios = scenarios.map((s) => ({
     ...s,
     totalToRepay:
       s.amount > 0 ? computeSamplePricing(s.amount, s.months).totalToRepay : 0,
   }));
-  const suggestion = pickSuggestedOption(pricedScenarios, 2000);
+  const suggestion = pickSuggestedOption(pricedScenarios, 2000, {
+    hasArrearsOrStrain: hasRepaymentStrain,
+  });
   return (
     <Section
       id="alternatives"
@@ -743,6 +750,11 @@ function LoanAlternatives({ selected, onSelect }) {
                 </strong>
                 {suggestion?.suggestedId === s.id && (
                   <small className="good-text">{suggestion.reasonEn}</small>
+                )}
+                {hasRepaymentStrain && (s.id === "smaller" || s.id === "longer") && (
+                  <small className="bad-text">
+                    Not advised while current repayments are under strain
+                  </small>
                 )}
               </span>
             </button>
@@ -994,10 +1006,47 @@ export default function Result({
   const [notebookRows, setNotebookRows] = useState(INITIAL_NOTEBOOK_ROWS);
   const avgDailyNotebook = Math.round(
     notebookRows.reduce((s, r) => s + (Number(r.sales) || 0), 0) /
-      Math.max(1, notebookRows.length),
+    Math.max(1, notebookRows.length),
   );
   const estimatedMonthlyFromNotebook = Math.round(avgDailyNotebook * 13);
   const borrower = applicationsList.find((x) => x.id === id);
+  const analysisKey = `result:${id}`;
+  const [showAnalysis, setShowAnalysis] = useState(
+    () => !hasSeenAnalysis(analysisKey),
+  );
+  const riskSummary = computeRiskReading();
+  const analysisSteps = [
+    {
+      label: "Reading household budget…",
+      finding: `Room for a new instalment: ${tk(household.additional)}`,
+      severity: "info",
+    },
+    {
+      label: "Combining all loans…",
+      finding: `${loans.length} active lenders, incl. an informal lender`,
+      severity: "warn",
+    },
+    {
+      label: "Checking repayment patterns…",
+      finding: "Borrowing to repay another loan detected",
+      severity: "warn",
+    },
+    {
+      label: "Estimating repayment risk…",
+      finding: `${riskSummary.pct}% chance of difficulty in 6 months`,
+      severity: "warn",
+    },
+    {
+      label: "Testing a flood month…",
+      finding: "Budget shortfall in a flood month",
+      severity: "warn",
+    },
+    {
+      label: "Preparing safer options…",
+      finding: "Restructuring keeps her under the line",
+      severity: "ok",
+    },
+  ];
   const evidenceSummary = summarizeIncomeEvidence(incomeEvidence);
   const showEvidencePanel =
     (id === "RB-3012" || borrower?.incomeEvidenceSummary?.hasEvidence) &&
@@ -1174,9 +1223,29 @@ export default function Result({
             Rahima is requesting Tk 40,000 while managing repayments across four
             known lenders.
           </p>
+          <button
+            type="button"
+            className="analysis-rerun-btn"
+            onClick={() => {
+              clearAnalysisSeen(analysisKey);
+              setShowAnalysis(true);
+            }}
+          >
+            ↻ Re-run analysis
+          </button>
         </div>
         <Badge category="Distress-driven" />
       </header>
+      {showAnalysis && (
+        <AnalysisSequence
+          title={`${borrower?.name || "Rahima Begum"} · ${id}`}
+          steps={analysisSteps}
+          onDone={() => {
+            markAnalysisSeen(analysisKey);
+            setShowAnalysis(false);
+          }}
+        />
+      )}
       {renderExistingBorrowerRow()}
       {otherLoanPressureIds.includes(id) && (
         <div className="notice" role="status">
@@ -1195,7 +1264,15 @@ export default function Result({
       <DebtExposureMap />
       <ExplainableAssessment />
       <TimeMachine />
-      <LoanAlternatives selected={selected} onSelect={setSelected} />
+      <LoanAlternatives
+        selected={selected}
+        onSelect={setSelected}
+        hasRepaymentStrain={
+          id === "RB-2041" ||
+          borrower?.category === "Distress-driven" ||
+          (borrower?.status || "").toLowerCase().includes("difficulty")
+        }
+      />
       <div id="decision">
         <DecisionWorkspace
           selected={selected}

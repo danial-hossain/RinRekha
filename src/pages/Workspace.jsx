@@ -1,5 +1,10 @@
-﻿import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  clearAnalysisSeen,
+  hasSeenAnalysis,
+  markAnalysisSeen,
+} from "../lib/aiInsights.js";
 import {
   applications,
   bnDigits,
@@ -54,6 +59,19 @@ export default function Workspace({
     followupPlans,
     applicationsList,
   });
+  const workspaceAnalysisKey = "workspace:focus";
+  const [focusScanning, setFocusScanning] = useState(
+    () => !hasSeenAnalysis(workspaceAnalysisKey),
+  );
+
+  useEffect(() => {
+    if (!focusScanning) return undefined;
+    const tmr = setTimeout(() => {
+      markAnalysisSeen(workspaceAnalysisKey);
+      setFocusScanning(false);
+    }, 1100);
+    return () => clearTimeout(tmr);
+  }, [focusScanning]);
 
   return (
     <div className="page workspace-v2" lang={language}>
@@ -166,6 +184,32 @@ export default function Workspace({
           className="collect-brief-card workspace-focus-card"
           aria-labelledby="focus-title"
         >
+          <div className="workspace-analysis-strip" role="status" aria-live="polite">
+            <span>
+              ✦{" "}
+              {focusScanning
+                ? t(
+                    `${bnDigits(focus.totalHouseholds)}টি পরিবারের অগ্রাধিকার নির্ধারণ হচ্ছে…`,
+                    `Prioritising ${focus.totalHouseholds} households…`,
+                  )
+                : t(
+                    `${bnDigits(focus.totalHouseholds)}টি পরিবারের অগ্রাধিকার নির্ধারণ হয়েছে → আজ ${bnDigits(focus.items.length)}টি পরিবারে মনোযোগ প্রয়োজন`,
+                    `Prioritising ${focus.totalHouseholds} households… → ${focus.items.length} need attention today`,
+                  )}
+            </span>
+            {!focusScanning && (
+              <button
+                type="button"
+                className="analysis-rerun-btn"
+                onClick={() => {
+                  clearAnalysisSeen(workspaceAnalysisKey);
+                  setFocusScanning(true);
+                }}
+              >
+                ↻ {t("আবার দেখুন", "Re-run")}
+              </button>
+            )}
+          </div>
           <div className="brief-header">
             <div className="brief-title-row">
               <div>

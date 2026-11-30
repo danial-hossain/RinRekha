@@ -1,10 +1,5 @@
-﻿import { useEffect, useState } from "react";
-import {
-  Link,
-  useNavigate,
-  useParams,
-  useSearchParams,
-} from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   activeLoansByBorrower,
   applications,
@@ -16,8 +11,19 @@ import {
   padmaMeeting,
   todaysMeeting,
 } from "../data.js";
-import { Icon, InsightBadge, Modal, RiskTrendChart } from "../components.jsx";
-import { buildRiskTrendSeries } from "../lib/aiInsights.js";
+import {
+  AnalysisSequence,
+  Icon,
+  InsightBadge,
+  Modal,
+  RiskTrendChart,
+} from "../components.jsx";
+import {
+  buildRiskTrendSeries,
+  clearAnalysisSeen,
+  hasSeenAnalysis,
+  markAnalysisSeen,
+} from "../lib/aiInsights.js";
 import {
   classifyRepaymentStatus,
   computeDaysLate,
@@ -34,7 +40,6 @@ import {
   sortDueListByAttention,
 } from "../lib/collectionInsights.js";
 import { getPerson } from "../data/people.js";
-import { SceneHero } from "../immersive.jsx";
 
 const useWords = (language) => (bn, en) => (language === "bn" ? bn : en);
 
@@ -99,6 +104,10 @@ export default function CollectInstalment({
   const activeMeeting = isPadmaCentre ? padmaMeeting : todaysMeeting;
   const activeDueList = isPadmaCentre ? padmaDueList : dueList;
 
+  const collectAnalysisKey = `collect:${isPadmaCentre ? "padma" : "shapla"}`;
+  const [showCollectAnalysis, setShowCollectAnalysis] = useState(
+    () => !hasSeenAnalysis(collectAnalysisKey),
+  );
   const [showEod, setShowEod] = useState(false);
   const [groupFilterIds, setGroupFilterIds] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");
@@ -111,21 +120,20 @@ export default function CollectInstalment({
 
   const selectedBorrower = borrowerId
     ? dueList.find((b) => b.id === borrowerId) ||
-      padmaDueList.find((b) => b.id === borrowerId) ||
-      applications.find((a) => a.id === borrowerId) ||
-      null
+    padmaDueList.find((b) => b.id === borrowerId) ||
+    applications.find((a) => a.id === borrowerId) ||
+    null
     : null;
 
   const activeLoan = selectedBorrower
     ? activeLoans[selectedBorrower.id] || {
-        amount: selectedBorrower.amount,
-        scheduledInstalment:
-          selectedBorrower.scheduled ||
-          Math.round(selectedBorrower.amount / 12),
-        frequency: "Monthly",
-        nextDueDate: todaysMeeting.dueDate,
-        remainingBalance: selectedBorrower.amount,
-      }
+      amount: selectedBorrower.amount,
+      scheduledInstalment:
+        selectedBorrower.scheduled || Math.round(selectedBorrower.amount / 12),
+      frequency: "Monthly",
+      nextDueDate: todaysMeeting.dueDate,
+      remainingBalance: selectedBorrower.amount,
+    }
     : null;
 
   const [dueDate, setDueDate] = useState(todaysMeeting.dueDate);
@@ -290,10 +298,7 @@ export default function CollectInstalment({
     const nextPendingBorrower =
       dueList.find(
         (b, idx) => idx > currentDueIndex && b.status === "pending",
-      ) ||
-      dueList.find(
-        (b) => b.id !== selectedBorrower.id && b.status === "pending",
-      );
+      ) || dueList.find((b) => b.id !== selectedBorrower.id && b.status === "pending");
 
     function handleClear() {
       setDueDate(activeLoan.nextDueDate || todaysMeeting.dueDate);
@@ -386,9 +391,9 @@ export default function CollectInstalment({
       setToast(
         isOffline
           ? t(
-              "এই ফোনে সংরক্ষিত · নেটওয়ার্ক পেলে সিঙ্ক হবে",
-              "Saved on this phone · will sync",
-            )
+            "এই ফোনে সংরক্ষিত · নেটওয়ার্ক পেলে সিঙ্ক হবে",
+            "Saved on this phone · will sync",
+          )
           : t("কিস্তি সংরক্ষিত হয়েছে", "Repayment saved"),
       );
       setReceipt({
@@ -400,14 +405,7 @@ export default function CollectInstalment({
 
     return (
       <div className="page repayments-page" lang={language}>
-        <SceneHero
-          compact
-          flood={signalReport.hasWarning}
-          tagline={t(
-            "যা পরিশোধ হলো তা লিখুন, কী মূল্যে তা খেয়াল করুন।",
-            "Record what was paid. Notice what it cost.",
-          )}
-        >
+        <div className="repayments-header">
           <div>
             <Link className="back-link" to="/officer/collect">
               ← {t("আজকের তালিকায় ফিরুন", "Back to today's list")}
@@ -426,7 +424,7 @@ export default function CollectInstalment({
               "Fictional sample data · simulated identification",
             )}
           </span>
-        </SceneHero>
+        </div>
         {renderConnectionBar()}
 
         <section
@@ -528,7 +526,8 @@ export default function CollectInstalment({
               </span>
               <strong>
                 {formatDate(receipt.date, language)} ·{" "}
-                {money(receipt.amount, language)} · {t("অবশিষ্ট", "Remaining")}:{" "}
+                {money(receipt.amount, language)} ·{" "}
+                {t("অবশিষ্ট", "Remaining")}:{" "}
                 {money(receipt.remainingBalance, language)}
               </strong>
             </div>
@@ -778,10 +777,7 @@ export default function CollectInstalment({
               </div>
             )}
 
-            <RiskTrendChart
-              series={buildRiskTrendSeries(history)}
-              language={language}
-            />
+            <RiskTrendChart series={buildRiskTrendSeries(history)} language={language} />
 
             <p className="fine warning-disclaimer">
               {t(
@@ -848,10 +844,10 @@ export default function CollectInstalment({
                           </span>
                           {(item.status === "partial" ||
                             item.status === "missed") && (
-                            <span className="repayment-warning-badge">
-                              {t("বকেয়া (Arrears)", "Arrears")}
-                            </span>
-                          )}
+                              <span className="repayment-warning-badge">
+                                {t("বকেয়া (Arrears)", "Arrears")}
+                              </span>
+                            )}
                         </td>
                       </tr>
                     );
@@ -867,10 +863,7 @@ export default function CollectInstalment({
 
   // Step 1: Today's Collection List (#/officer/collect)
   const totalBorrowers = activeDueList.length;
-  const forecast = computeCollectionForecast(
-    activeDueList,
-    repaymentsByBorrower,
-  );
+  const forecast = computeCollectionForecast(activeDueList, repaymentsByBorrower);
   const briefInsights = buildMeetingBrief(
     activeDueList,
     repaymentsByBorrower,
@@ -892,10 +885,7 @@ export default function CollectInstalment({
     (sum, r) => sum + (r.savingsToday || 0),
     0,
   );
-  const sortedDueList = sortDueListByAttention(
-    activeDueList,
-    repaymentsByBorrower,
-  );
+  const sortedDueList = sortDueListByAttention(activeDueList, repaymentsByBorrower);
   const hasActiveFilter = Boolean(groupFilterIds) || statusFilter !== "all";
   const visibleDueList = sortedDueList.filter((row) => {
     if (groupFilterIds && !groupFilterIds.includes(row.id)) return false;
@@ -913,7 +903,9 @@ export default function CollectInstalment({
   const eodRows = dueList.map((row) => ({
     ...row,
     eodStatus:
-      row.status === "pending" ? row.pendingOutcome || "absent" : row.status,
+      row.status === "pending"
+        ? row.pendingOutcome || "absent"
+        : row.status,
   }));
   const eodPaidCount = eodRows.filter((r) => r.eodStatus === "paid").length;
   const eodPartialCount = eodRows.filter(
@@ -924,15 +916,71 @@ export default function CollectInstalment({
   ).length;
   const eodAbsentCount = eodRows.filter((r) => r.eodStatus === "absent").length;
   const eodFollowUpRows = eodRows.filter((r) => r.eodStatus !== "paid");
+  const talkCount = activeDueList.filter(
+    (b) =>
+      classifyBorrowerAttention(repaymentsByBorrower[b.id] || []).level ===
+      "high",
+  ).length;
+  const mobilePayCount = activeDueList.filter(
+    (b) => b.method === "bkash" || b.method === "nagad" || b.autoRecorded,
+  ).length;
+  const collectAnalysisSteps = [
+    {
+      label: t("আজকের তালিকা লোড হচ্ছে…", "Loading today's due list…"),
+      finding: t(
+        `আজ ${bnDigits(totalBorrowers)} জন সদস্যের কিস্তি`,
+        `${totalBorrowers} members due today`,
+      ),
+      severity: "info",
+    },
+    {
+      label: t("গত ৫ কিস্তি যাচাই হচ্ছে…", "Scanning last 5 repayments…"),
+      finding: t(
+        `${bnDigits(talkCount)}টি পরিবারের সঙ্গে কথা বলা প্রয়োজন`,
+        `${talkCount} households need a talk`,
+      ),
+      severity: talkCount > 0 ? "warn" : "ok",
+    },
+    {
+      label: t("দলের ধারা দেখা হচ্ছে…", "Looking for group patterns…"),
+      finding: t(
+        "অক্টোবরের বন্যার পর ৩টি বিলম্ব শুরু হয়েছে",
+        "3 delays started after the October flood",
+      ),
+      severity: "warn",
+    },
+    {
+      label: t("পরিশোধের অভ্যাস শেখা হচ্ছে…", "Learning payment habits…"),
+      finding: t(
+        `${bnDigits(mobilePayCount)} জন সাধারণত বিকাশ/নগদে দেন`,
+        `${mobilePayCount} members usually pay by bKash`,
+      ),
+      severity: "ok",
+    },
+    {
+      label: t("আজকের আদায় অনুমান করা হচ্ছে…", "Forecasting today's collection…"),
+      finding: t(
+        `≈ ${money(expectedByEnd, "bn")} প্রত্যাশিত`,
+        `≈ ${money(expectedByEnd, "en")} expected`,
+      ),
+      severity: "info",
+    },
+  ];
 
   return (
     <div className="page collect-page" lang={language}>
-      <SceneHero
-        tagline={t(
-          "প্রতিটি কিস্তির পেছনে একটি পরিবারের সপ্তাহ।",
-          "Every instalment is a week in someone’s household.",
-        )}
-      >
+      {showCollectAnalysis && !showEod && (
+        <AnalysisSequence
+          title={bn ? activeMeeting.groupNameBn : activeMeeting.groupName}
+          steps={collectAnalysisSteps}
+          language={language}
+          onDone={() => {
+            markAnalysisSeen(collectAnalysisKey);
+            setShowCollectAnalysis(false);
+          }}
+        />
+      )}
+      <div className="repayments-header">
         <div>
           <p className="eyebrow">
             {t(
@@ -948,7 +996,7 @@ export default function CollectInstalment({
             "Fictional sample data · simulated identification",
           )}
         </span>
-      </SceneHero>
+      </div>
       {renderConnectionBar()}
 
       {!showEod ? (
@@ -978,11 +1026,7 @@ export default function CollectInstalment({
                   </p>
                   {isPadmaCentre && (
                     <Link className="text-link" to="/officer/collect">
-                      ←{" "}
-                      {t(
-                        "শাপলা কেন্দ্র দল ক-তে ফিরুন",
-                        "Switch to Shapla Centre · Group A",
-                      )}
+                      ← {t("শাপলা কেন্দ্র দল ক-তে ফিরুন", "Switch to Shapla Centre · Group A")}
                     </Link>
                   )}
                 </div>
@@ -1065,6 +1109,9 @@ export default function CollectInstalment({
             >
               <div className="brief-header">
                 <div className="brief-title-row">
+                  <span className="insight-sparkle" aria-hidden="true">
+                    ✦
+                  </span>
                   <div>
                     <p className="insight-eyebrow">
                       {t("ঋণরেখার অন্তর্দৃষ্টি", "RinRekha insight")}
@@ -1080,6 +1127,16 @@ export default function CollectInstalment({
                 <span className="brief-updated">
                   {t("হালনাগাদ ০৯:১৫", "Updated 09:15 AM")}
                 </span>
+                <button
+                  type="button"
+                  className="analysis-rerun-btn"
+                  onClick={() => {
+                    clearAnalysisSeen(collectAnalysisKey);
+                    setShowCollectAnalysis(true);
+                  }}
+                >
+                  ↻ {t("আবার বিশ্লেষণ", "Re-run analysis")}
+                </button>
               </div>
 
               <ul className="brief-list">
@@ -1195,11 +1252,7 @@ export default function CollectInstalment({
               )}
             </div>
 
-            <div
-              className="due-filter-chips"
-              role="group"
-              aria-label={t("তালিকা ফিল্টার", "Filter borrowers")}
-            >
+            <div className="due-filter-chips" role="group" aria-label={t("তালিকা ফিল্টার", "Filter borrowers")}>
               {[
                 ["all", t("সব", "All")],
                 ["needs_talk", t("কথা বলা প্রয়োজন", "Needs a talk")],
@@ -1285,11 +1338,9 @@ export default function CollectInstalment({
                         <td>
                           {money(row.scheduled, language)}{" "}
                           <span className="fine">
-                            (
-                            {row.frequency === "Monthly"
+                            ({row.frequency === "Monthly"
                               ? t("মাসিক", "monthly")
-                              : t("সাপ্তাহিক", "weekly")}
-                            )
+                              : t("সাপ্তাহিক", "weekly")})
                           </span>
                         </td>
                         <td>
@@ -1322,13 +1373,13 @@ export default function CollectInstalment({
                               <span className="badge neutral">
                                 {row.method === "nagad"
                                   ? t(
-                                      "নগদে পরিশোধিত · স্বয়ংক্রিয়ভাবে নথিভুক্ত",
-                                      "Paid via Nagad · auto-recorded",
-                                    )
+                                    "নগদে পরিশোধিত · স্বয়ংক্রিয়ভাবে নথিভুক্ত",
+                                    "Paid via Nagad · auto-recorded",
+                                  )
                                   : t(
-                                      "বিকাশে পরিশোধিত · স্বয়ংক্রিয়ভাবে নথিভুক্ত",
-                                      "Paid via bKash · auto-recorded",
-                                    )}
+                                    "বিকাশে পরিশোধিত · স্বয়ংক্রিয়ভাবে নথিভুক্ত",
+                                    "Paid via bKash · auto-recorded",
+                                  )}
                               </span>
                             </div>
                           )}
@@ -1411,7 +1462,9 @@ export default function CollectInstalment({
               <strong>{bn ? bnDigits(eodAbsentCount) : eodAbsentCount}</strong>
             </div>
             <div className="eod-stat">
-              <span>{t("সংগৃহীত কিস্তি", "Instalments collected")}</span>
+              <span>
+                {t("সংগৃহীত কিস্তি", "Instalments collected")}
+              </span>
               <strong>
                 {money(totalCollected, language)} /{" "}
                 {money(totalExpected, language)}
@@ -1475,7 +1528,10 @@ export default function CollectInstalment({
       {modalMode === "qr" && (
         <Modal
           eyebrow={t("সিমুলেটেড স্ক্যানার", "Simulated scanner")}
-          title={t("কিউআর স্ক্যান (ডিজিটাল পাসবুক)", "Scan QR (digital passbook)")}
+          title={t(
+            "কিউআর স্ক্যান (ডিজিটাল পাসবুক)",
+            "Scan QR (digital passbook)",
+          )}
           close={() => setModalMode(null)}
         >
           {qrState === "scanning" ? (

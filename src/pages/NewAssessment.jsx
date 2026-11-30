@@ -8,7 +8,15 @@ import {
   money,
   shocks,
 } from "../data.js";
-import { Badge, Field, Icon, SafeLine, Toggle } from "../components.jsx";
+import {
+  AnalysisSequence,
+  Badge,
+  Field,
+  Icon,
+  SafeLine,
+  Toggle,
+} from "../components.jsx";
+import { computeRiskReading } from "../lib/aiInsights.js";
 import {
   computeAssessment,
   computeSamplePricing,
@@ -878,20 +886,67 @@ export default function NewAssessment({
           )}
 
           {running ? (
-            <div className="simulation" role="status" aria-live="polite">
-              <p className="eyebrow">
-                {t(
-                  "প্রাথমিক নিয়ম-ভিত্তিক মূল্যায়ন চলছে",
-                  "RUNNING PROVISIONAL ASSESSMENT",
-                )}
-              </p>
-              {loadingSteps.map(([stepBn, stepEn], i) => (
-                <p key={stepEn} className={i <= sequence ? "complete" : ""}>
-                  {i < sequence ? "✓" : i === sequence ? "○" : "·"}{" "}
-                  {bn ? stepBn : stepEn}
-                </p>
-              ))}
-            </div>
+            <AnalysisSequence
+              title={`${values.name || t("নতুন আবেদন", "New assessment")}${values.village ? ` · ${values.village}` : ""}`}
+              duration={2000}
+              language={language}
+              steps={[
+                {
+                  label: t("পরিবারের বাজেট পড়া হচ্ছে…", "Reading household budget…"),
+                  finding: t(
+                    `নতুন কিস্তির জন্য জায়গা: ${money(Math.max(0, (result.totalCapacity || 0) - (result.existingMonthly || 0)), "bn")}`,
+                    `Room for a new instalment: ${money(Math.max(0, (result.totalCapacity || 0) - (result.existingMonthly || 0)), "en")}`,
+                  ),
+                  severity: "info",
+                },
+                {
+                  label: t("সব ঋণ একত্র করা হচ্ছে…", "Combining all loans…"),
+                  finding: t(
+                    `${bnDigits(loanDrafts.length)}টি সক্রিয় ঋণ, অনানুষ্ঠানিক ঋণসহ`,
+                    `${loanDrafts.length} active lenders, incl. an informal lender`,
+                  ),
+                  severity: loanDrafts.length >= 3 ? "warn" : "info",
+                },
+                {
+                  label: t("পরিশোধের ধারা যাচাই হচ্ছে…", "Checking repayment patterns…"),
+                  finding: t(
+                    "অন্য ঋণ শোধ করতে নতুন ঋণের সংকেত",
+                    "Borrowing to repay another loan detected",
+                  ),
+                  severity: "warn",
+                },
+                {
+                  label: t("পরিশোধের ঝুঁকি হিসাব হচ্ছে…", "Estimating repayment risk…"),
+                  finding: t(
+                    `৬ মাসে সমস্যার সম্ভাবনা ${bnDigits(computeRiskReading({ lenders: loanDrafts.length }).pct)}%`,
+                    `${computeRiskReading({ lenders: loanDrafts.length }).pct}% chance of difficulty in 6 months`,
+                  ),
+                  severity: "warn",
+                },
+                {
+                  label: t("বন্যার মাস পরীক্ষা হচ্ছে…", "Testing a flood month…"),
+                  finding: t(
+                    "বন্যার মাসে বাজেটে ঘাটতি",
+                    "Budget shortfall in a flood month",
+                  ),
+                  severity: "warn",
+                },
+                {
+                  label: t("নিরাপদ বিকল্প প্রস্তুত হচ্ছে…", "Preparing safer options…"),
+                  finding: t(
+                    "পুনর্গঠন পরিবারকে নিরাপদ সীমার নিচে রাখে",
+                    "Restructuring keeps her under the line",
+                  ),
+                  severity: "ok",
+                },
+              ]}
+              onDone={() => {
+                setRunning(false);
+                setShowResult(true);
+                setActiveShockId(null);
+                setAddedToQueue(false);
+              }}
+            />
           ) : (
             <div className="form-actions">
               <button

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import "./Borrower.css";
 import { Link, NavLink, Route, Routes } from "react-router-dom";
 import {
@@ -26,10 +26,14 @@ import {
 } from "../lib/incomeEvidence.js";
 import { computeSamplePricing } from "../lib/assessmentRules.js";
 import {
+  clearAnalysisSeen,
+  hasSeenAnalysis,
   INITIAL_NOTEBOOK_ROWS,
+  markAnalysisSeen,
   pickSuggestedOption,
 } from "../lib/aiInsights.js";
 import {
+  AnalysisSequence,
   Field,
   Icon,
   InsightBadge,
@@ -569,6 +573,10 @@ function MySafeLine({ language }) {
   const t = useWords(language),
     [selected, setSelected] = useState(0),
     [showWhy, setShowWhy] = useState(false);
+  const safeLineKey = "borrower:safe-line";
+  const [showSafeLineAnalysis, setShowSafeLineAnalysis] = useState(
+    () => !hasSeenAnalysis(safeLineKey),
+  );
   const safeLineOptions = [
     {
       id: "original",
@@ -619,10 +627,48 @@ function MySafeLine({ language }) {
   const s = safeLineOptions[selected];
   return (
     <>
+      {showSafeLineAnalysis && (
+        <AnalysisSequence
+          duration={2000}
+          language={language}
+          title={t("আপনার ঋণরেখা", "Your Safe Line")}
+          steps={[
+            {
+              label: t("আপনার আয় ও খরচ মেলানো হচ্ছে…", "Matching your income and expenses…"),
+              finding: t("আয় ৳২৫,০০০ · খরচ ৳১২,০০০", "Income Tk 25,000 · Essentials Tk 12,000"),
+              severity: "info",
+            },
+            {
+              label: t("সব ঋণ যোগ করা হচ্ছে…", "Adding up all existing loans…"),
+              finding: t("চলতি কিস্তি ৳৯,০০০ · জরুরি অর্থ ৳২,০০০", "Existing Tk 9,000 · Buffer Tk 2,000"),
+              severity: "info",
+            },
+            {
+              label: t("আপনার ঋণরেখা হিসাব হচ্ছে…", "Calculating your safe line…"),
+              finding: t("আপনার ঋণরেখা: মাসে ৳২,০০০", "Your safe line: Tk 2,000/month"),
+              severity: "ok",
+            },
+          ]}
+          onDone={() => {
+            markAnalysisSeen(safeLineKey);
+            setShowSafeLineAnalysis(false);
+          }}
+        />
+      )}
       <p className="eyebrow">
         {t("আপনার পরিবারের জন্য একটু স্বস্তি", "Room for your household")}
       </p>
       <h1>{t("আমার ঋণরেখা", "My Safe Line")}</h1>
+      <button
+        type="button"
+        className="analysis-rerun-btn"
+        onClick={() => {
+          clearAnalysisSeen(safeLineKey);
+          setShowSafeLineAnalysis(true);
+        }}
+      >
+        ↻ {t("আবার বিশ্লেষণ দেখুন", "Re-run analysis")}
+      </button>
       <div className="b-layout side-first">
         <aside className="b-side">
           <div className="borrower-safe-hero">

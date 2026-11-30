@@ -44,12 +44,17 @@ export function computeRestructuringOptions({
   const capacity = Math.max(0, Number(availableCapacity) || 0);
 
   const remainingMonths = Math.max(1, Math.ceil(balance / currentMonthly));
-  const extendedMonths = remainingMonths * 2;
+  const extendedMonths = Math.min(24, remainingMonths * 2);
   const extendedMonthly = Math.round(balance / extendedMonths);
 
-  const goodMonthly = Math.round((balance / remainingMonths) * 1.25);
-  const leanMonthly = Math.round((balance / remainingMonths) * 0.65);
-  const seasonalMonths = Math.max(2, Math.ceil(remainingMonths * 1.2));
+  const pauseTotalMonths = Math.min(24, extendedMonths + 2);
+  const pauseRepayMonths = Math.max(1, pauseTotalMonths - 2);
+  const pauseMonthly = Math.round(balance / pauseRepayMonths);
+
+  const seasonalMonths = Math.min(24, Math.max(2, Math.ceil(remainingMonths * 1.2)));
+  const avgSeasonalMonthly = balance / seasonalMonths;
+  const goodMonthly = Math.round(avgSeasonalMonthly * 1.25);
+  const leanMonthly = Math.round(avgSeasonalMonthly * 0.75);
 
   return [
     {
@@ -76,9 +81,9 @@ export function computeRestructuringOptions({
       id: "pause_extend",
       en: "Pause 2 months then extended term",
       bn: "২ মাস বিরতি দিয়ে বর্ধিত মেয়াদ",
-      monthly: extendedMonthly,
-      months: extendedMonths + 2,
-      withinSafeLine: extendedMonthly <= capacity,
+      monthly: pauseMonthly,
+      months: pauseTotalMonths,
+      withinSafeLine: pauseMonthly <= capacity,
       pauseMonths: 2,
       seasonal: null,
     },
