@@ -1379,3 +1379,27 @@ test("AnalysisSequence: Workspace shows compact strip above Focus for today", as
   await render("/workspace");
   assert.ok(container.querySelector(".workspace-analysis-strip"));
 });
+
+test("HowItWorks (#/how) renders interactive SystemArchitecture diagram and Follow Rahima tour", async () => {
+  await render("/how");
+  assert.ok(container.querySelector(".arch-panel"));
+  assert.equal(container.querySelectorAll(".arch-col").length, 5);
+  assert.ok(text().includes("Live in prototype"));
+  assert.ok(text().includes("Simulated in prototype"));
+  assert.ok(text().includes("Built in build phase (Dec 11–20)"));
+  assert.ok(text().includes("React + Vite (frontend)"));
+
+  const tourBtn = container.querySelector(".arch-tour-btn");
+  assert.ok(tourBtn);
+  await click(tourBtn);
+  assert.ok(text().includes("1/6"));
+  assert.ok(text().includes("4 lenders"));
+
+  const nextBtn = [...container.querySelectorAll(".arch-step-controls button")].find(
+    (b) => b.textContent.trim() === "Next",
+  );
+  assert.ok(nextBtn);
+  await click(nextBtn);
+  assert.ok(text().includes("2/6"));
+  assert.ok(text().includes("Tk 25,000"));
+});

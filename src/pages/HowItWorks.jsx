@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { bnDigits, money } from "../data.js";
 import { Icon } from "../components.jsx";
+import SystemArchitecture from "../components/SystemArchitecture.jsx";
 
 const useWords = (language) => (bn, en) => (language === "bn" ? bn : en);
 
@@ -177,6 +178,8 @@ export default function HowItWorks({ language = "en" }) {
           )}
         </p>
       </header>
+
+      <SystemArchitecture language={language} />
 
       {/* 2. The borrower journey */}
       <section className="repayments-form-card" aria-labelledby="journey-title">
