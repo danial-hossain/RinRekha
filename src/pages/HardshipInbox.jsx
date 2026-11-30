@@ -5,6 +5,7 @@ import {
 } from "../data.js";
 import { getPerson } from "../data/people.js";
 import { Icon } from "../components.jsx";
+import { SceneHero } from "../immersive.jsx";
 
 const useWords = (language) => (bn, en) => (language === "bn" ? bn : en);
 
@@ -32,7 +33,10 @@ export default function HardshipInbox({
 
   return (
     <div className="page repayments-page" lang={language}>
-      <div className="repayments-header">
+      <SceneHero
+        mood="storm"
+        tagline={t("আগে কথা বলুন। মন দিয়ে শুনুন।", "Speak early. Listen first.")}
+      >
         <div>
           <Link className="back-link" to="/workspace">
             ← {t("কর্মক্ষেত্রে ফিরুন", "Back to workspace")}
@@ -45,7 +49,7 @@ export default function HardshipInbox({
         <span className="sample-pill">
           {t("কাল্পনিক নমুনা তথ্য", "Fictional sample data")}
         </span>
-      </div>
+      </SceneHero>
 
       <section className="repayments-form-card" aria-labelledby="early-title">
         <h2 id="early-title">

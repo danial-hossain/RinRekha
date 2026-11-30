@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   applications,
@@ -9,6 +9,7 @@ import {
 } from "../data.js";
 import { Icon } from "../components.jsx";
 import { STAFF } from "../data/people.js";
+import { SceneHero } from "../immersive.jsx";
 import {
   buildFloodWatchAlert,
   buildFocusForToday,
@@ -69,7 +70,7 @@ export default function Workspace({
         </span>
       </div>
 
-      <header className="workspace-header-row">
+      <SceneHero flood={!floodDismissed} className="workspace-hero">
         <div>
           <h1>
             {t(
@@ -106,7 +107,7 @@ export default function Workspace({
             </button>
           </aside>
         )}
-      </header>
+      </SceneHero>
 
       <div className="workspace-main-grid">
         <section
@@ -167,14 +168,13 @@ export default function Workspace({
         >
           <div className="brief-header">
             <div className="brief-title-row">
-              <span className="insight-sparkle" aria-hidden="true">
-                ✦
-              </span>
               <div>
                 <p className="insight-eyebrow">
                   {t("ঋণরেখার অন্তর্দৃষ্টি", "RinRekha insight")}
                 </p>
-                <h2 id="focus-title">{t("আজকের অগ্রাধিকার", "Focus for today")}</h2>
+                <h2 id="focus-title">
+                  {t("আজকের অগ্রাধিকার", "Focus for today")}
+                </h2>
               </div>
             </div>
             <span className="brief-updated">
@@ -232,11 +232,20 @@ export default function Workspace({
             </strong>
             <span className={`badge ${health.delta >= 0 ? "good" : "warn"}`}>
               {health.delta >= 0 ? "+" : "−"}
-              {bn ? bnDigits(Math.abs(health.delta)) : Math.abs(health.delta)}{" "}
+              {bn
+                ? bnDigits(Math.abs(health.delta))
+                : Math.abs(health.delta)}{" "}
               {t("শতাংশ", "pts")}
             </span>
           </div>
-          <div className="health-bars" role="img" aria-label={t("৮ সপ্তাহের কিস্তি পরিশোধের হার", "8-week on-time repayment bar strip")}>
+          <div
+            className="health-bars"
+            role="img"
+            aria-label={t(
+              "৮ সপ্তাহের কিস্তি পরিশোধের হার",
+              "8-week on-time repayment bar strip",
+            )}
+          >
             {health.weeks.map((w) => (
               <div key={w.labelEn} className="health-bar-col">
                 {w.flood && (
@@ -258,12 +267,12 @@ export default function Workspace({
 
         <article className="repayments-form-card">
           <h3>
-            {t(
-              "নিরাপদ সীমার কাছাকাছি পরিবার",
-              "Households near the safe line",
-            )}
+            {t("নিরাপদ সীমার কাছাকাছি পরিবার", "Households near the safe line")}
           </h3>
-          <div className="safe-dots-row" aria-label={t("পরিবারগুলোর অবস্থা", "Household safe line status")}>
+          <div
+            className="safe-dots-row"
+            aria-label={t("পরিবারগুলোর অবস্থা", "Household safe line status")}
+          >
             {safeDist.dots.map((d) => (
               <span
                 key={d.id}
@@ -298,9 +307,7 @@ export default function Workspace({
           <ul className="waiting-list">
             {waitingItems.map((item) => (
               <li key={item.id} className="waiting-row">
-                <Link to={item.to}>
-                  {bn ? item.titleBn : item.titleEn}
-                </Link>
+                <Link to={item.to}>{bn ? item.titleBn : item.titleEn}</Link>
                 <span className={`badge ${item.tone}`}>
                   {bn ? item.chipBn : item.chipEn}
                 </span>

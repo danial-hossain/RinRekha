@@ -1,4 +1,4 @@
-import { useEffect, useRef, useId, useState } from "react";
+﻿import { useEffect, useRef, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { tk } from "./data.js";
 export function Icon({ name = "line", size = 22 }) {
@@ -407,11 +407,7 @@ export function DemoGuide({ language = "en", onSwitchRole }) {
 }
 
 export function InsightBadge({ children, className = "" }) {
-  return (
-    <span className={`insight-badge ${className}`}>
-      <span aria-hidden="true">✦</span> {children}
-    </span>
-  );
+  return <span className={`insight-badge ${className}`}>{children}</span>;
 }
 
 export function InsightCard({
@@ -424,9 +420,6 @@ export function InsightCard({
   return (
     <section className={`insight-card ${className}`}>
       <div className="insight-card-head">
-        <span className="insight-sparkle" aria-hidden="true">
-          ✦
-        </span>
         <div>
           {eyebrow && <p className="insight-eyebrow">{eyebrow}</p>}
           {title && <h3>{title}</h3>}
@@ -445,12 +438,18 @@ export function RiskTrendChart({ series = [], language = "en" }) {
   const padX = 24;
   const padY = 18;
   const stepX = (w - padX * 2) / Math.max(1, series.length - 1);
-  const toY = (risk) => h - padY - ((Math.max(0, Math.min(100, risk)) / 100) * (h - padY * 2));
+  const toY = (risk) =>
+    h - padY - (Math.max(0, Math.min(100, risk)) / 100) * (h - padY * 2);
 
   const pastPts = series
-    .map((pt, i) => (!pt.projected ? `${padX + i * stepX},${toY(pt.risk)}` : null))
+    .map((pt, i) =>
+      !pt.projected ? `${padX + i * stepX},${toY(pt.risk)}` : null,
+    )
     .filter(Boolean);
-  const lastPastIdx = series.reduce((acc, pt, i) => (!pt.projected ? i : acc), 0);
+  const lastPastIdx = series.reduce(
+    (acc, pt, i) => (!pt.projected ? i : acc),
+    0,
+  );
   const projPts = series
     .map((pt, i) =>
       i >= lastPastIdx ? `${padX + i * stepX},${toY(pt.risk)}` : null,

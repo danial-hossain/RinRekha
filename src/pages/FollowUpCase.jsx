@@ -11,6 +11,7 @@ import {
 } from "../data.js";
 import { Icon, RiskTrendChart, SafeLine } from "../components.jsx";
 import { buildRiskTrendSeries } from "../lib/aiInsights.js";
+import { SceneHero } from "../immersive.jsx";
 import {
   computeRemainingBalance,
   computeTotalArrears,
@@ -237,7 +238,11 @@ export default function FollowUpCase({
 
   return (
     <div className="page followup-page" lang={language}>
-      <div className="repayments-header">
+      <SceneHero
+        compact
+        flood={signalReport.hasWarning}
+        tagline={t("পরিবারকে তার ঋণরেখার ওপরে রাখুন।", "Keep the household above its Safe Line.")}
+      >
         <div>
           <Link className="back-link" to="/officer/collect">
             ← {t("আজকের সংগ্রহে ফিরুন", "Back to today's collection")}
@@ -253,7 +258,7 @@ export default function FollowUpCase({
             "Fictional sample data · Proposal support only. Decisions require officer and manager approval.",
           )}
         </span>
-      </div>
+      </SceneHero>
 
       {/* 1. Header */}
       <section className="repayments-summary" aria-label={t("কেস সারসংক্ষেপ", "Case summary")}>

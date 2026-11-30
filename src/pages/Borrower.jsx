@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import "./Borrower.css";
 import { Link, NavLink, Route, Routes } from "react-router-dom";
 import {
@@ -776,7 +776,6 @@ function MySafeLine({ language }) {
             aria-expanded={showWhy}
             onClick={() => setShowWhy((v) => !v)}
           >
-            <span aria-hidden="true">✦</span>
             {t("কেন এই পরামর্শ?", "Why this suggestion?")}
           </button>
           {showWhy && (
@@ -1103,7 +1102,6 @@ function AlternativeOffers({ language }) {
             aria-expanded={showWhy}
             onClick={() => setShowWhy((v) => !v)}
           >
-            <span aria-hidden="true">✦</span>
             {t("কেন এই পরামর্শ?", "Why this suggestion?")}
           </button>
           {showWhy && (

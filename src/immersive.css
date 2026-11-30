@@ -521,12 +521,6 @@
   white-space: nowrap;
   font-size: 0.9375rem;
 }
-.ticker li::after {
-  content: "✦";
-  color: #f4b26f;
-  margin-left: 34px;
-  font-size: 0.75rem;
-}
 .ticker li span[lang="bn"] {
   color: #d8c7a3;
   font-family: var(--bengali);
@@ -2055,4 +2049,319 @@ dialog::backdrop {
     padding: 10px 18px 18px;
     font-size: 1.35rem;
   }
+}
+
+/* =========================================================
+   OFFICER FIELD PAGES: Workspace, Collect, Follow-up, Hardship
+   Headers sit inside the Jamuna scene; cards rise in and their
+   charts draw themselves. All motion is switched off by the
+   global prefers-reduced-motion rule.
+   ========================================================= */
+.scene-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 300px;
+  padding: 26px clamp(20px, 3vw, 36px) 0;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(207, 199, 179, 0.75);
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      rgba(255, 255, 255, 0.85),
+      transparent 60%
+    ),
+    linear-gradient(180deg, #f8f2e6 0%, #f3e6cd 100%);
+  box-shadow: var(--lift);
+  animation: rise 0.9s var(--ease-out) both;
+}
+.scene-hero.compact {
+  min-height: 232px;
+}
+/* Fixed-height band at the foot of the card, faded in at the top so the
+   sky melts into the card and never sits behind the headline. */
+.scene-hero > .river-scene {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 170px;
+  z-index: -1;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 45%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 45%);
+}
+.scene-hero.compact > .river-scene {
+  height: 150px;
+}
+.scene-hero-body {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 24px;
+  padding-bottom: 150px;
+}
+.scene-hero.compact .scene-hero-body {
+  padding-bottom: 128px;
+}
+.scene-hero h1 {
+  margin: 4px 0 0;
+  animation: rise 0.9s var(--ease-out) 0.1s both;
+}
+.scene-hero .lede {
+  margin: 8px 0 0;
+}
+.scene-hero .sample-pill {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(6px);
+}
+.scene-hero-tagline {
+  flex-basis: 100%;
+  margin: -6px 0 0;
+  font-family: var(--editorial);
+  font-style: italic;
+  font-size: clamp(1.1rem, 1.9vw, 1.45rem);
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--distress-ink);
+  animation: rise 0.9s var(--ease-out) 0.25s both;
+}
+/* Workspace: the flood alert floats over the sky; dismissing it lets the
+   river fall back below the Safe Line. */
+.workspace-hero .flood-watch-alert {
+  background: rgba(251, 241, 224, 0.86);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px rgba(118, 91, 48, 0.12);
+  animation: rise 0.9s var(--ease-out) 0.35s both;
+}
+.workspace-hero .flood-watch-alert > svg {
+  animation: bob 3.6s ease-in-out infinite;
+}
+
+/* Collection progress fills from the left, the forecast follows. */
+.is-visible .collect-forecast-bar .bar-collected,
+.is-visible .collect-forecast-bar .bar-expected {
+  transform-origin: left;
+  animation: grow-x 1.2s var(--ease-out) both;
+}
+.is-visible .collect-forecast-bar .bar-expected {
+  animation-delay: 0.45s;
+}
+
+/* Meeting tiles carry the same running-stitch accent as Branch Pulse. */
+.meeting-kpi {
+  position: relative;
+  color: var(--petrol);
+  transition:
+    transform 0.25s var(--ease-out),
+    box-shadow 0.25s;
+}
+.meeting-kpi::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 0;
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    currentColor 0 8px,
+    transparent 8px 13px
+  );
+  opacity: 0.8;
+}
+.meeting-kpi:nth-child(1) {
+  color: var(--positive-ink);
+}
+.meeting-kpi:nth-child(2) {
+  color: #a8561b;
+}
+.meeting-kpi:nth-child(3) {
+  color: var(--bronze);
+}
+.meeting-kpi.need-talk {
+  color: var(--distress-ink);
+}
+.meeting-kpi strong {
+  font-family: var(--editorial);
+  font-weight: 400;
+  font-size: 1.7rem;
+  letter-spacing: -0.03em;
+  color: inherit;
+}
+.meeting-kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(67, 51, 26, 0.08);
+}
+
+/* Dark RinRekha insight cards: a slow river texture. */
+.collect-brief-card {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.collect-brief-card::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 90px;
+  z-index: -1;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='60'%3E%3Cpath d='M0 30c30-12 60-12 90 0s60 12 90 0 60-12 60-6' fill='none' stroke='%23ffffff' stroke-opacity='.09' stroke-width='1.6'/%3E%3Cpath d='M0 46c30-10 60-10 90 0s60 10 90 0 60-10 60-5' fill='none' stroke='%23ffffff' stroke-opacity='.05' stroke-width='1.2'/%3E%3C/svg%3E")
+    0 100% / 240px 60px repeat-x;
+  animation: slide-bg 12s linear infinite;
+  pointer-events: none;
+}
+.brief-item {
+  transition:
+    background 0.25s,
+    transform 0.25s var(--ease-out);
+}
+.brief-item:hover {
+  transform: translateX(3px);
+}
+
+/* Today's plan: the stop happening now pulses on the timeline rail. */
+.plan-event {
+  transition:
+    transform 0.25s var(--ease-out),
+    box-shadow 0.25s;
+}
+.plan-event:not(.is-done):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(67, 51, 26, 0.07);
+}
+.plan-event.is-now {
+  position: relative;
+}
+.plan-event.is-now::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 20px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--positive);
+  animation: beacon-green 2.2s ease-out infinite;
+}
+@keyframes beacon-green {
+  0% {
+    box-shadow: 0 0 0 0 rgba(82, 124, 100, 0.55);
+  }
+  80%,
+  100% {
+    box-shadow: 0 0 0 10px rgba(82, 124, 100, 0);
+  }
+}
+
+/* Branch indicators draw themselves once in view. */
+.workspace-bottom-row > .repayments-form-card {
+  position: relative;
+}
+.workspace-bottom-row > .repayments-form-card::before {
+  content: "";
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: -1px;
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--orange) 0 8px,
+    transparent 8px 13px
+  );
+  opacity: 0.55;
+}
+.is-visible .health-bar-fill {
+  transform-origin: bottom;
+  animation: grow-y 0.9s var(--ease-out) both;
+}
+.is-visible .health-bar-col:nth-child(2) .health-bar-fill {
+  animation-delay: 0.06s;
+}
+.is-visible .health-bar-col:nth-child(3) .health-bar-fill {
+  animation-delay: 0.12s;
+}
+.is-visible .health-bar-col:nth-child(4) .health-bar-fill {
+  animation-delay: 0.18s;
+}
+.is-visible .health-bar-col:nth-child(5) .health-bar-fill {
+  animation-delay: 0.24s;
+}
+.is-visible .health-bar-col:nth-child(6) .health-bar-fill {
+  animation-delay: 0.3s;
+}
+.is-visible .health-bar-col:nth-child(7) .health-bar-fill {
+  animation-delay: 0.36s;
+}
+.is-visible .health-bar-col:nth-child(8) .health-bar-fill {
+  animation-delay: 0.42s;
+}
+.is-visible .safe-dot {
+  animation: pop 0.5s var(--ease-out) both;
+}
+.is-visible .safe-dot:nth-child(3n + 2) {
+  animation-delay: 0.08s;
+}
+.is-visible .safe-dot:nth-child(3n) {
+  animation-delay: 0.16s;
+}
+.is-visible .safe-dot:nth-child(n + 10) {
+  animation-delay: 0.26s;
+}
+.is-visible .safe-dot:nth-child(n + 19) {
+  animation-delay: 0.36s;
+}
+.safe-dot.over {
+  box-shadow: 0 0 0 3px rgba(180, 81, 69, 0.16);
+}
+
+/* Inbox and list rows lift gently. */
+.repayments-page .waiting-row,
+.workspace-bottom-row .waiting-row {
+  transition:
+    transform 0.2s var(--ease-out),
+    background 0.2s;
+}
+.repayments-page .waiting-row:hover,
+.workspace-bottom-row .waiting-row:hover {
+  transform: translateX(3px);
+  background: var(--white);
+}
+
+@media (max-width: 700px) {
+  .scene-hero {
+    min-height: 260px;
+    padding: 20px 18px 0;
+    border-radius: 16px;
+  }
+  .scene-hero > .river-scene {
+    height: 124px;
+  }
+  .scene-hero.compact > .river-scene {
+    height: 100px;
+  }
+  .scene-hero-body {
+    padding-bottom: 112px;
+  }
+  .scene-hero.compact .scene-hero-body {
+    padding-bottom: 90px;
+  }
+  .scene-hero .rs-safe text {
+    display: none;
+  }
+}
+
+/* In the hero band a flood swells the water up from the riverbed rather
+   than lifting the layer, so no strip of sky opens beneath it. */
+.scene-hero .flooding .rs-river {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transform: scaleY(1.36);
+}
+.scene-hero.compact .flooding .rs-river {
+  transform: scaleY(1.25);
 }

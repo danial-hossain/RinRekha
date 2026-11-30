@@ -16,7 +16,7 @@ export function useScrollReveal(key) {
       return;
     if (reducedMotion()) return;
     const targets = document.querySelectorAll(
-      ".story-section, .priority-panel, .branch-pulse, .queue-item, .entry-budget, .entry-borrower, .architecture > li, .borrower-shell > *:not(.borrower-page-meta), .scene-band",
+      ".story-section, .priority-panel, .branch-pulse, .queue-item, .entry-budget, .entry-borrower, .architecture > li, .borrower-shell > *:not(.borrower-page-meta), .scene-band, .workspace-main-grid > *, .workspace-bottom-row > *, .repayments-page > section, .collect-page > section, .collect-top-row > *",
     );
     const io = new window.IntersectionObserver(
       (entries) =>
@@ -255,6 +255,30 @@ export function RiverScene({ variant = "hero", flood = false, mode = "" }) {
         </g>
       </svg>
     </div>
+  );
+}
+
+/* Page header set inside the Jamuna scene. The scene is decorative and
+   reflects the page's situation: `flood` raises the water past the Safe
+   Line, `mood` ("storm", "dry", "smoke") recolours the sky. */
+export function SceneHero({
+  children,
+  tagline,
+  flood = false,
+  mood = "",
+  compact = false,
+  className = "",
+}) {
+  return (
+    <header
+      className={`scene-hero ${compact ? "compact" : ""} ${flood ? "is-flooding" : ""} ${className}`}
+    >
+      <RiverScene variant="band" flood={flood} mode={mood} />
+      <div className="scene-hero-body">
+        {children}
+        {tagline && <p className="scene-hero-tagline">{tagline}</p>}
+      </div>
+    </header>
   );
 }
 
