@@ -108,6 +108,11 @@ export default function CollectInstalment({
   const [showCollectAnalysis, setShowCollectAnalysis] = useState(
     () => !hasSeenAnalysis(collectAnalysisKey),
   );
+  useEffect(() => {
+    const onReplay = () => setShowCollectAnalysis(true);
+    window.addEventListener("rinrekha:replay-analysis", onReplay);
+    return () => window.removeEventListener("rinrekha:replay-analysis", onReplay);
+  }, []);
   const [showEod, setShowEod] = useState(false);
   const [groupFilterIds, setGroupFilterIds] = useState(null);
   const [statusFilter, setStatusFilter] = useState("all");

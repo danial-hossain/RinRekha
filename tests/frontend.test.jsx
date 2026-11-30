@@ -1333,11 +1333,26 @@ test("AnalysisSequence: Result overlay shows steps, Skip dismisses, and Re-run r
   await click(container.querySelector(".analysis-skip-btn"));
 });
 
-test("AnalysisSequence: FollowUp inline re-check triggers on income edit", async () => {
+test("AnalysisSequence: FollowUp inline re-check triggers on income edit (600ms debounce)", async () => {
   await render("/officer/followup/RB-2041");
   const incInput = container.querySelector("#recheck-income");
   await change(incInput, "21000");
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 650));
+  });
   assert.ok(container.querySelector(".analysis-inline"));
+});
+
+test("AnalysisSequence: Demo guide Replay AI analysis clears session flags", async () => {
+  const { hasSeenAnalysis, markAnalysisSeen } = await import("../src/lib/aiInsights.js");
+  markAnalysisSeen("result:RB-2041");
+  assert.equal(hasSeenAnalysis("result:RB-2041"), true);
+  await render("/workspace");
+  await click(container.querySelector(".demo-guide-btn"));
+  const replayBtn = [...container.querySelectorAll(".demo-guide-actions button")][0];
+  assert.ok(replayBtn);
+  await click(replayBtn);
+  assert.equal(hasSeenAnalysis("result:RB-2041"), false);
 });
 
 test("AnalysisSequence: Collect instalment shows overlay on first load", async () => {

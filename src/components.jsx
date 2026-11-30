@@ -1,6 +1,7 @@
 import { useEffect, useRef, useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { tk } from "./data.js";
+import { resetAnalysisSession } from "./lib/aiInsights.js";
 export function Icon({ name = "line", size = 22 }) {
   const paths = {
     line: (
@@ -391,6 +392,21 @@ export function DemoGuide({ language = "en", onSwitchRole }) {
               </li>
             ))}
           </ol>
+          <div className="demo-guide-actions">
+            <button
+              type="button"
+              className="analysis-rerun-btn"
+              onClick={() => {
+                resetAnalysisSession();
+                if (typeof window !== "undefined") {
+                  window.dispatchEvent(new window.CustomEvent("rinrekha:replay-analysis"));
+                }
+                setOpen(false);
+              }}
+            >
+              ↻ {t("এআই বিশ্লেষণ পুনরায় দেখুন", "Replay AI analysis")}
+            </button>
+          </div>
         </div>
       )}
       <button

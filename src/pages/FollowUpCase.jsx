@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
   activeLoansByBorrower,
@@ -115,7 +115,16 @@ export default function FollowUpCase({
     String(defaultOtherLenders),
   );
   const [recheckAnimKey, setRecheckAnimKey] = useState(0);
+  const capacityTouchedRef = useRef(false);
   const buffer = 2000;
+
+  useEffect(() => {
+    if (!capacityTouchedRef.current) return undefined;
+    const tmr = setTimeout(() => {
+      setRecheckAnimKey((k) => k + 1);
+    }, 600);
+    return () => clearTimeout(tmr);
+  }, [incomeInput, expensesInput, otherLendersInput]);
 
   const numericIncome = Math.max(0, Number(incomeInput) || 0);
   const numericExpenses = Math.max(0, Number(expensesInput) || 0);
@@ -489,8 +498,8 @@ export default function FollowUpCase({
               min="0"
               value={incomeInput}
               onChange={(e) => {
+                capacityTouchedRef.current = true;
                 setIncomeInput(e.target.value);
-                setRecheckAnimKey((k) => k + 1);
               }}
             />
           </div>
@@ -504,8 +513,8 @@ export default function FollowUpCase({
               min="0"
               value={expensesInput}
               onChange={(e) => {
+                capacityTouchedRef.current = true;
                 setExpensesInput(e.target.value);
-                setRecheckAnimKey((k) => k + 1);
               }}
             />
           </div>
@@ -519,8 +528,8 @@ export default function FollowUpCase({
               min="0"
               value={otherLendersInput}
               onChange={(e) => {
+                capacityTouchedRef.current = true;
                 setOtherLendersInput(e.target.value);
-                setRecheckAnimKey((k) => k + 1);
               }}
             />
           </div>

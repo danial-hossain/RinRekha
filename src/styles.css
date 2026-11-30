@@ -6663,3 +6663,8 @@ textarea::placeholder {
 .workspace-analysis-strip .analysis-rerun-btn {
   color: #fde68a;
 }
+.demo-guide-actions {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--stone);
+}

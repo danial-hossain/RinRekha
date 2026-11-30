@@ -577,6 +577,11 @@ function MySafeLine({ language }) {
   const [showSafeLineAnalysis, setShowSafeLineAnalysis] = useState(
     () => !hasSeenAnalysis(safeLineKey),
   );
+  useEffect(() => {
+    const onReplay = () => setShowSafeLineAnalysis(true);
+    window.addEventListener("rinrekha:replay-analysis", onReplay);
+    return () => window.removeEventListener("rinrekha:replay-analysis", onReplay);
+  }, []);
   const safeLineOptions = [
     {
       id: "original",

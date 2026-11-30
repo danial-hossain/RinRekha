@@ -1014,36 +1014,57 @@ export default function Result({
   const [showAnalysis, setShowAnalysis] = useState(
     () => !hasSeenAnalysis(analysisKey),
   );
-  const riskSummary = computeRiskReading();
+  useEffect(() => {
+    setShowAnalysis(!hasSeenAnalysis(analysisKey));
+  }, [analysisKey]);
+  useEffect(() => {
+    const onReplay = () => setShowAnalysis(true);
+    window.addEventListener("rinrekha:replay-analysis", onReplay);
+    return () => window.removeEventListener("rinrekha:replay-analysis", onReplay);
+  }, []);
+  const riskSummary = computeRiskReading({
+    lenders: borrower?.lenders ?? loans.length,
+    borrowingToRepay: id === "RB-2041" || borrower?.category === "Distress-driven",
+    crossesSafeLine: id === "RB-2041" || (borrower?.over || 0) > 0,
+  });
+  const roomForNew = borrower?.within ?? household.additional;
+  const lenderCount = borrower?.lenders ?? loans.length;
+  const isStrain = id === "RB-2041" || borrower?.category === "Distress-driven";
   const analysisSteps = [
     {
       label: "Reading household budget…",
-      finding: `Room for a new instalment: ${tk(household.additional)}`,
+      finding: `Room for a new instalment: ${tk(roomForNew)}`,
       severity: "info",
     },
     {
       label: "Combining all loans…",
-      finding: `${loans.length} active lenders, incl. an informal lender`,
-      severity: "warn",
+      finding: `${lenderCount} active lenders${isStrain ? ", incl. an informal lender" : ""}`,
+      severity: lenderCount >= 3 ? "warn" : "info",
     },
     {
       label: "Checking repayment patterns…",
-      finding: "Borrowing to repay another loan detected",
-      severity: "warn",
+      finding: isStrain
+        ? "Borrowing to repay another loan detected"
+        : "No borrowing-to-repay loop detected",
+      severity: isStrain ? "warn" : "ok",
     },
     {
       label: "Estimating repayment risk…",
       finding: `${riskSummary.pct}% chance of difficulty in 6 months`,
-      severity: "warn",
+      severity: riskSummary.pct >= 50 ? "warn" : "ok",
     },
     {
       label: "Testing a flood month…",
-      finding: "Budget shortfall in a flood month",
-      severity: "warn",
+      finding: isStrain
+        ? "Budget shortfall in a flood month"
+        : "Buffer covers a lean flood month",
+      severity: isStrain ? "warn" : "ok",
     },
     {
       label: "Preparing safer options…",
-      finding: "Restructuring keeps her under the line",
+      finding: isStrain
+        ? "Restructuring keeps her under the line"
+        : "Options within capacity prepared",
       severity: "ok",
     },
   ];
@@ -1111,12 +1132,32 @@ export default function Result({
   if (id !== "RB-2041")
     return (
       <div className="page">
+        {showAnalysis && (
+          <AnalysisSequence
+            title={`${borrower?.name || "Sample applicant"} · ${id}`}
+            steps={analysisSteps}
+            onDone={() => {
+              markAnalysisSeen(analysisKey);
+              setShowAnalysis(false);
+            }}
+          />
+        )}
         <div className="repayments-header">
           <div>
             <Link className="back-link" to="/applications">
               ← Back to applications
             </Link>
             <h1>{borrower ? borrower.name : "Application not found"}</h1>
+            <button
+              type="button"
+              className="analysis-rerun-btn"
+              onClick={() => {
+                clearAnalysisSeen(analysisKey);
+                setShowAnalysis(true);
+              }}
+            >
+              ↻ Re-run analysis
+            </button>
           </div>
           {borrower && <Badge category={borrower.category} />}
         </div>

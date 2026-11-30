@@ -65,6 +65,12 @@ export default function Workspace({
   );
 
   useEffect(() => {
+    const onReplay = () => setFocusScanning(true);
+    window.addEventListener("rinrekha:replay-analysis", onReplay);
+    return () => window.removeEventListener("rinrekha:replay-analysis", onReplay);
+  }, []);
+
+  useEffect(() => {
     if (!focusScanning) return undefined;
     const tmr = setTimeout(() => {
       markAnalysisSeen(workspaceAnalysisKey);
