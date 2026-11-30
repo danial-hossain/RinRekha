@@ -181,6 +181,27 @@ export default function HowItWorks({ language = "en" }) {
 
       <SystemArchitecture language={language} />
 
+      <section className="repayments-form-card" aria-labelledby="tech-title">
+        <h2 id="tech-title">{t("আমাদের ব্যবহৃত প্রযুক্তি", "Technology we use")}</h2>
+        <div className="plan-chips">
+          {[
+            ["React + Vite (frontend)", "React + Vite (ফ্রন্টএন্ড)"],
+            ["FastAPI (API, build phase)", "FastAPI (API, বিল্ড পর্ব)"],
+            ["Python", "Python"],
+            ["XGBoost", "XGBoost"],
+            ["SHAP", "SHAP"],
+            [
+              "Training data: Home Credit (proxy) + synthetic Bangladesh scenarios",
+              "প্রশিক্ষণ ডেটা: Home Credit (প্রক্সি) + বাংলাদেশের কৃত্রিম পরিস্থিতি",
+            ],
+          ].map(([en, bnLabel]) => (
+            <span key={en} className="badge neutral">
+              {t(bnLabel, en)}
+            </span>
+          ))}
+        </div>
+      </section>
+
       {/* 2. The borrower journey */}
       <section className="repayments-form-card" aria-labelledby="journey-title">
         <h2 id="journey-title">

@@ -732,24 +732,6 @@ export default function SystemArchitecture({ language = "en" }) {
             {t(STATUS_META.build.bn, STATUS_META.build.en)}
           </span>
         </div>
-
-        <div className="arch-tech-strip" aria-label={t("প্রযুক্তি তালিকা", "Tech stack")}>
-          {[
-            ["React + Vite (frontend)", "React + Vite (ফ্রন্টএন্ড)"],
-            ["FastAPI (API, build phase)", "FastAPI (API, বিল্ড পর্ব)"],
-            ["Python", "Python"],
-            ["XGBoost", "XGBoost"],
-            ["SHAP", "SHAP"],
-            [
-              "Training data: Home Credit (proxy) + synthetic Bangladesh scenarios",
-              "প্রশিক্ষণ ডেটা: Home Credit (প্রক্সি) + বাংলাদেশের কৃত্রিম পরিস্থিতি",
-            ],
-          ].map(([en, bnLabel]) => (
-            <span key={en} className="arch-tech-chip">
-              {t(bnLabel, en)}
-            </span>
-          ))}
-        </div>
       </div>
     </section>
   );
