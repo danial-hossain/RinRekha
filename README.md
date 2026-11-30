@@ -1,64 +1,100 @@
 # RinRekha (ঋণরেখা) — Responsible lending, before the loan
 
-A bilingual (Bangla/English) decision-support prototype for microfinance field officers, branch managers, and borrowers that sets a household Safe Line before lending and spots repayment stress early.
+A bilingual (Bangla/English) decision-support prototype for microfinance loan officers and borrowers. It sets a household **Safe Line** before lending and spots repayment stress early.
 
-- **Live demo:** [https://rinrekha.vercel.app](https://rinrekha.vercel.app) *(placeholder)*
-- **Demo video:** `[Add video link here]`
-- **Team:** Team AZOIC — `[Member 1]`, `[Member 2]`, `[Member 3]`, `[Member 4]`
+- **Live demo:** https://rinrekha-tau.vercel.app
+- **Demo video (3 min):** [Add YouTube link]
+- **Pitch deck (PDF):** [Add Google Drive link]
+- **Team AZOIC:** [Member 1], [Member 2], [Member 3], [Member 4]
+- **Target SDG:** 1.4 (also supports 1.5 and 8.10)
 
----
+## The problem
 
-## The Problem
+- **On-time repayment can hide a debt spiral.** 41% of rural borrowing households paid over 40% of their income in loan instalments (up from 22%). Among the poorest fifth, the figure is 79%. The share of loans taken to repay another loan rose from 8% to 17%. ([Kazi Iqbal, BIDS, BIDS–IFPRI workshop, 12 Oct 2026](https://southasia.ifpri.info/files/2026/11/IFPRI_Presentation-12.10.2026_v3_Kazi_Iqbal.pdf))
+- **Overdue loans are still growing.** Overdue microfinance loans reached Tk 168.8 billion in FY2026. Their share of the portfolio fell to 8.14%. ([MRA data, The Financial Express, 19 Nov 2026](https://today.thefinancialexpress.com.bd/stock-corporate/mfi-overdue-loans-rise-to-tk-1688b-despite-falling-portfolio-share-1795021438))
+- **Climate shocks erase thin household buffers.** The August 2024 flash floods affected 5.8 million people across 11 districts. ([UN Bangladesh, Situation Report No. 02, 30 Aug 2024](https://bangladesh.un.org/en/277637-bangladesh-eastern-flash-floods-2024-situation-report-no-02))
+- **Scale.** 33.68 million reported borrowers of MRA-regulated MFIs (MRA, June 2025). 677 MFIs reported as of December 2025 ([Bangladesh Bank, Financial Inclusion Report 2025](https://www.bb.org.bd/pub/annual/finreport/finreport_2025.pdf)).
+- **Initial practitioner insights** (qualitative, not sector-wide validation):
+  - delayed credit information updates
+  - incomplete informal debt records
+  - irregular, unrecorded household income
+  - reliance on manual field observations
 
-- **On-time repayment can hide a debt spiral:** In Bangladesh's microfinance sector, high headline repayment rates can mask households borrowing from one lender to pay another until distress hits (MRA, June 2025; BIDS, 2026).
-- **Fragmented debt records:** Without shared visibility across MFIs, cooperatives, and informal lenders, loan officers assess new requests without seeing a household's full monthly instalment burden (Bangladesh Bank Financial Inclusion Report, 2025; The Financial Express, Nov 2026).
-- **Climate shocks turn thin margins into default:** Floods and seasonal income drops rapidly erase household buffers in riverine and coastal districts, turning manageable instalments into arrears if terms cannot flex (UN, Aug 2024).
+## What the prototype shows
 
-### Sources
-- Microcredit Regulatory Authority (MRA), June 2025
-- Bangladesh Bank, *Financial Inclusion Report*, 2025
-- Bangladesh Institute of Development Studies (BIDS), 2026
-- *The Financial Express*, November 2026
-- United Nations (UN), August 2024
+**Officer side**
 
----
+- **Workspace** (`#/workspace`)
+  - Day plan, with a flood-watch alert.
+  - "Focus for today" ranking, with plain reasons.
+  - Branch repayment health.
+- **Applications and assessment** (`#/applications`, `#/applications/new`, `#/result/RB-2041`)
+  - Safe Line = income − essential expenses − emergency buffer − existing instalments.
+  - Simulated risk reading (72%) with reasons.
+  - Debt X-ray across lenders.
+  - Climate stress test with a fairness guard: climate risk changes terms, never rejects.
+  - Safer alternatives and a decision panel with an audit timeline.
+- **Collect instalment** (`#/officer/collect`)
+  - Meeting brief ("Talk to Rahima before collecting").
+  - Attention-sorted due list.
+  - Identify the borrower by QR passbook, photo or list.
+  - Record Paid, Partial, Couldn't pay or Absent.
+  - Offline sync simulation and an End-of-day summary.
+- **Follow-up and restructuring** (`#/officer/followup/RB-2041`)
+  - Capture the reason and re-check the Safe Line.
+  - Extended-term or grace options within the line.
+  - "Sent for manager approval", then "Mark approved (demo)". There is no separate manager login.
+- **Hardship inbox** (`#/officer/hardship`): early help requests from borrowers.
+- **How it works** (`#/how`)
+  - Animated system architecture with a "Follow Rahima" tour.
+  - Data sources and safeguards.
 
-## What the Prototype Shows
+**Borrower portal** (`#/borrower`, Bangla-first)
 
-- **Officer Workspace (`#/workspace`):** Daily plan, flood-watch alert, rule-ranked **Focus for today** households with human-readable reasons, branch repayment health, and hardship inbox alerts.
-- **Applications & Safe Line Assessment (`#/applications`, `#/applications/new`, `#/result/RB-2041`):** Household cash-flow Safe Line (`Income − essential expenses − emergency buffer − existing instalments`), debt-to-income ratio, seasonal income mode, shock stress-testing with a fairness guard (climate/disaster risk adjusts terms, never rejects), and existing-borrower repayment history signals.
-- **Collect Instalment with Warning Signals (`#/officer/collect`):** Meeting brief, attention-sorted due list, payment recording (including partial and "Came but couldn't pay"), offline sync queue simulation, and End-of-Day summary.
-- **Follow-Up & Restructuring (`#/officer/followup/:borrowerId`):** Structured follow-up reason capture, Safe Line re-check, extended-term / grace options, and submission to the branch manager.
-- **Branch Manager Approvals (`#/manager/approvals`):** Review queue for restructuring proposals and modified loan decisions with Approve / Send back actions and an audit log.
-- **Borrower Portal (`#/borrower`):** Bangla-first interface with Safe Line capacity, alternative loan offers, digital passbook QR, early hardship request (Financial SOS), and live updates when a revised instalment is approved.
+- Home showing the Safe Line and due instalments.
+- Safe Line page with safer loan options.
+- All loans and due dates in one place, plus a digital passbook QR.
+- Application journey.
+- Income evidence shared with consent.
+- Financial SOS: early hardship request.
+- Updates when a revised instalment is approved.
 
----
+**AI moments (simulated in Round 1)**
 
-## Demo Walkthrough (Rahima's Story)
+- Short analysis sequences on the borrower Safe Line, Collect instalment and application result screens.
+- Meeting brief and Focus ranking.
+- Risk score with reasons.
 
-You can also open the floating **Demo guide** button in the bottom-right corner of the app to jump through each step:
+## Demo walkthrough (Rahima's story)
 
-1. **Workspace (`#/workspace`):** Rahima Begum (`RB-2041`) appears as **Focus #1** because her delays grew from 2 to 7 days, her last instalment was partial, and she is requesting Tk 40,000.
-2. **Collect instalment (`#/officer/collect`):** Open today's collection for Shapla Centre Group A and record Rahima as **"Came but couldn't pay"**.
-3. **End-of-day summary:** Open the End-of-day summary and click **Follow up** for Rahima.
-4. **Follow-up case (`#/officer/followup/RB-2041`):** Record the household reason, re-check her Safe Line, choose an **extended term** within her safe capacity, and **Send to manager**.
-5. **Branch manager (`#/manager/approvals`):** Switch the demo role to **Branch manager** (`Shirin Sultana`) and click **Approve**.
-6. **Back to Officer (`#/officer/followup/RB-2041`):** Switch back to **Field officer** (`Tanvir Hasan`) and confirm the plan status is **Approved**.
-7. **Applications (`#/applications` → `#/result/RB-2041`):** View Rahima's Tk 40,000 request showing **Distress-driven** with her recent repayment signals as reasons.
-8. **Borrower Portal (`#/borrower`):** Switch to **Borrower** and see Rahima's approved new monthly instalment in simple Bangla.
+The floating **Demo guide** button (bottom-right) jumps through each step.
 
----
+1. **Workspace:** Rahima Begum (RB-2041) is Focus #1. Her delays are growing, her last instalment was partial, and she is asking for Tk 40,000.
+2. **Collect instalment:** open today's meeting at Kazipur Shapla Centre · Group A and record Rahima as "Couldn't pay".
+3. **End-of-day summary:** click **Follow up** for Rahima.
+4. **Follow-up case:**
+   - Record the reason and re-check her Safe Line.
+   - Choose an extended term within her capacity.
+   - Click **Send for manager approval**, then **Mark approved (demo)**.
+5. **Applications → Result:** Rahima's Tk 40,000 request is on hold as Distress-driven, with repayment signals as reasons.
+6. **Borrower portal** (Demo role → Borrower Portal): Rahima sees her revised monthly instalment in simple Bangla.
 
-## Current Status
+## Current status
 
-Round 1 static frontend mockup. All data is fictional. AI outputs are simulated with transparent rules; models (XGBoost, SHAP, pattern detection) will be built during the official build phase (11–20 Dec 2026).
+This is a Round 1 static frontend prototype.
 
----
+- **Data:** all data is fictional.
+- **AI outputs:** simulated with transparent rules.
+- **Build phase (11–20 Dec 2026):**
+  - FastAPI backend.
+  - XGBoost risk model with SHAP explanations, trained on proxy (Home Credit) and synthetic data.
+  - Group pattern and payment-timing models.
+- **Local validation:** needs authorised MFI data.
 
-## Tech Stack & Running Locally
+## Tech stack and running locally
 
-- **Frontend:** React 18, React Router 6, Vite 5, custom CSS + `@fontsource/dm-sans`, `@fontsource/lora`, `@fontsource/noto-sans-bengali`
-- **Testing & Linting:** Node test runner with JSDOM (`npm test`), ESLint (`npm run lint`)
+- **Frontend:** React 18, React Router 6, Vite 5, custom CSS. Fonts: @fontsource/dm-sans, @fontsource/lora, @fontsource/noto-sans-bengali.
+- **Testing and linting:** Node test runner with JSDOM (`npm test`), ESLint (`npm run lint`).
 
 ```bash
 npm install
@@ -66,19 +102,20 @@ npm run dev
 npm run build
 ```
 
----
+## AI and outside tools used
 
-## AI and Outside Tools Used
-
-- **Claude:** Research synthesis, problem statement refinement, design concepts, and UI/workflow prompts.
-- **Antigravity:** Frontend code assistance, component implementation, and consistency checks.
+- **Claude:**
+  - research synthesis and source checking
+  - problem framing
+  - UI and workflow prompts
+  - pitch deck revisions
+  - demo video editing: screen capture, subtitles, music, voice timing
+- **Antigravity:** frontend code assistance and component implementation.
 - **Gemini:** AI-generated intro video clips.
-- **Gamma:** Pitch deck creation.
+- **Gamma:** pitch deck creation, including the AI-generated cover image.
 
-*All AI-generated images and video are labelled as AI-generated.*
-
----
+All AI-generated images and video are labelled as AI-generated. The narration is the team's own voice.
 
 ## Licence
 
-This project is open-source under the [MIT License](LICENSE).
+MIT License. See [LICENSE](LICENSE).
